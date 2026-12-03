@@ -1,0 +1,15 @@
+text,lang,source,ground_truth,pred_presidio,entity_types,error_type,token_count
+ব্রিটিশ রাজত্ব ( ১৮৫৮-১৯৪৭ ),bn,WikiANN-BN,1,0,['LOC'],FN,5
+ইউনিভার্সিটি অব ইলিনয় অ্যাট আর্বানা-শ্যাম্পেইন,bn,WikiANN-BN,1,0,['ORG'],FN,5
+রূপসী বাংলা ( টেলিভিশন চ্যানেল ),bn,WikiANN-BN,1,0,['ORG'],FN,6
+জেমস কে. পোক,bn,WikiANN-BN,1,0,['PER'],FN,3
+ভোল্‌ফগাংক্‌ আমাডেয়ুস মোৎসার্ট,bn,WikiANN-BN,1,0,['PER'],FN,3
+জাবির ইবন হাইয়ান,bn,WikiANN-BN,1,0,['ORG'],FN,3
+বগুড়া সদর উপজেলা,bn,WikiANN-BN,1,0,['LOC'],FN,3
+"প্রমথেশ চন্দ্র বরুয়া , ছায়াছবি অভিনেতা।",bn,WikiANN-BN,1,0,['PER'],FN,6
+Philip the Arab,en,WikiANN-EN,1,0,['PER'],FN,3
+"Cairns 8-1-35-1 ( w-2 ) , Vaughan 9-1-55-1 , Harris 10-0-42-5 ( w-1 ) ,",en,CoNLL-2003,1,0,['PER'],FN,15
+Ján Hirka ( 1969-2002 ),en,WikiANN-EN,1,0,['PER'],FN,5
+R. Samuels c M. Waugh b Gillespie 7,en,CoNLL-2003,1,0,['PER'],FN,8
+Hay River Reserve,en,WikiANN-EN,1,0,['LOC'],FN,3
+Church of the Immaculate Conception of the Blessed Virgin Mary -,en,WikiANN-EN,1,0,['ORG'],FN,11

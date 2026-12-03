@@ -1,0 +1,9 @@
+services:
+  privacy-gateway:
+    build: .
+    container_name: llm-privacy-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - GATEWAY_MODE=active
+    restart: unless-stopped

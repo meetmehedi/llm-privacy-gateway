@@ -1,0 +1,8 @@
+{
+  "acc_unpadded_mean": 0.9586666666666668,
+  "acc_unpadded_std": 0.0006666666666666377,
+  "acc_padded_mean": 0.9586666666666668,
+  "acc_padded_std": 0.0006666666666666377,
+  "p_sc": NaN,
+  "t_sc": NaN
+}

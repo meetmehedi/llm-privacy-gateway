@@ -1,0 +1,29 @@
+{
+  "pytest_vv_passed": true,
+  "artifact_and_module_verification": {
+    "passed": 43,
+    "total": 43,
+    "all_passed": true
+  },
+  "load_and_concurrency_validation": {
+    "sequential_requests": 1000,
+    "http_errors": 0,
+    "throughput_req_per_sec": 1041.1,
+    "inbound_latency_ms": {
+      "p50": 0.96,
+      "p95": 1.066,
+      "p99": 1.122,
+      "max": 19.555
+    },
+    "outbound_latency_ms": {
+      "p50": 0.876,
+      "p95": 1.203,
+      "p99": 1.351,
+      "max": 2.224
+    },
+    "injected_exfil_attacks_blocked": "100/100",
+    "concurrent_requests_passed": "200/200",
+    "audit_chain_valid_after_load": true,
+    "audit_entries_recorded": 1200
+  }
+}

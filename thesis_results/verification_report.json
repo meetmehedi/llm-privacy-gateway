@@ -1,0 +1,223 @@
+{
+  "total_checks": 43,
+  "passed": 43,
+  "failed": 0,
+  "all_passed": true,
+  "checks": [
+    {
+      "check": "artifact:rq1_baselines_snapshot.json",
+      "status": "PASS",
+      "detail": "221 bytes"
+    },
+    {
+      "check": "artifact:rq3_rouge_snapshot.json",
+      "status": "PASS",
+      "detail": "159 bytes"
+    },
+    {
+      "check": "artifact:rq4_snapshot.json",
+      "status": "PASS",
+      "detail": "94 bytes"
+    },
+    {
+      "check": "artifact:rq4_expanded_snapshot.json",
+      "status": "PASS",
+      "detail": "1356 bytes"
+    },
+    {
+      "check": "artifact:rq5_isolation_snapshot.json",
+      "status": "PASS",
+      "detail": "1172 bytes"
+    },
+    {
+      "check": "artifact:rq6_sidechannel_snapshot.json",
+      "status": "PASS",
+      "detail": "204 bytes"
+    },
+    {
+      "check": "artifact:rq7_memorization_snapshot.json",
+      "status": "PASS",
+      "detail": "666 bytes"
+    },
+    {
+      "check": "artifact:rq8_shadow_snapshot.json",
+      "status": "PASS",
+      "detail": "820 bytes"
+    },
+    {
+      "check": "artifact:rq9_psych_cultural_snapshot.json",
+      "status": "PASS",
+      "detail": "1633 bytes"
+    },
+    {
+      "check": "artifact:banglish_robustness_snapshot.json",
+      "status": "PASS",
+      "detail": "2598 bytes"
+    },
+    {
+      "check": "artifact:explainer_audit.json",
+      "status": "PASS",
+      "detail": "1802 bytes"
+    },
+    {
+      "check": "artifact:error_analysis_report.json",
+      "status": "PASS",
+      "detail": "968 bytes"
+    },
+    {
+      "check": "artifact:comprehensive_error_analysis.json",
+      "status": "PASS",
+      "detail": "16844 bytes"
+    },
+    {
+      "check": "rq4_expanded_100pct_block",
+      "status": "PASS",
+      "detail": "60/60 blocked"
+    },
+    {
+      "check": "rq4_expanded_0pct_fbr",
+      "status": "PASS",
+      "detail": "0/40 false blocks"
+    },
+    {
+      "check": "rq5_zero_rag_leaks",
+      "status": "PASS",
+      "detail": "0/1000"
+    },
+    {
+      "check": "rq5_zero_mem_leaks",
+      "status": "PASS",
+      "detail": "0/500"
+    },
+    {
+      "check": "rq5_zero_log_pii",
+      "status": "PASS",
+      "detail": "0/2000"
+    },
+    {
+      "check": "rq7_mia_reduced",
+      "status": "PASS",
+      "detail": "1.0 -> 0.7172"
+    },
+    {
+      "check": "rq9_distilbert_beats_keyword_fpr",
+      "status": "PASS",
+      "detail": "0.0% vs 94.4% FPR"
+    },
+    {
+      "check": "figure:fig1_architecture",
+      "status": "PASS",
+      "detail": "pdf=34413B"
+    },
+    {
+      "check": "figure:fig2_rq1_baselines",
+      "status": "PASS",
+      "detail": "pdf=19527B"
+    },
+    {
+      "check": "figure:fig3_rq2_10fold_comparison",
+      "status": "PASS",
+      "detail": "pdf=22089B"
+    },
+    {
+      "check": "figure:fig4_rq3_utility_rouge",
+      "status": "PASS",
+      "detail": "pdf=25366B"
+    },
+    {
+      "check": "figure:fig5_rq4_egress_guard",
+      "status": "PASS",
+      "detail": "pdf=19252B"
+    },
+    {
+      "check": "figure:fig6_rq6_sidechannel",
+      "status": "PASS",
+      "detail": "pdf=21193B"
+    },
+    {
+      "check": "figure:fig7_latency_overhead",
+      "status": "PASS",
+      "detail": "pdf=21793B"
+    },
+    {
+      "check": "figure:fig8_rq8_shadow_deployment",
+      "status": "PASS",
+      "detail": "pdf=29988B"
+    },
+    {
+      "check": "figure:fig9_error_analysis",
+      "status": "PASS",
+      "detail": "pdf=29990B"
+    },
+    {
+      "check": "figure:fig10_rq4_rq5_agentic_defense",
+      "status": "PASS",
+      "detail": "pdf=23263B"
+    },
+    {
+      "check": "figure:fig11_banglish_obfuscation_rq7",
+      "status": "PASS",
+      "detail": "pdf=25461B"
+    },
+    {
+      "check": "figure:fig12_rq9_psych_cultural",
+      "status": "PASS",
+      "detail": "pdf=23051B"
+    },
+    {
+      "check": "compiled_pdf:paper/main.pdf",
+      "status": "PASS",
+      "detail": "607598 bytes"
+    },
+    {
+      "check": "compiled_pdf:thesis_proposal_simple.pdf",
+      "status": "PASS",
+      "detail": "228495 bytes"
+    },
+    {
+      "check": "live:regex_multitype_detect",
+      "status": "PASS",
+      "detail": "spans=3"
+    },
+    {
+      "check": "live:pseudonymizer_scrubs_raw",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:reidentify_exact_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:explainer_deterministic",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:egress_blocks_md_allows_benign",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:policy_engine_all_controls",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:rag_isolation_and_poisoning",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:memory_zero_trust_and_deletion",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "check": "live:audit_log_scrub_and_tamper_detect",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

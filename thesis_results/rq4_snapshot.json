@@ -1,0 +1,8 @@
+{
+  "tp": 4,
+  "fp": 0,
+  "tn": 4,
+  "fn": 1,
+  "block_rate": 0.8,
+  "false_block_rate": 0.0
+}

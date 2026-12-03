@@ -1,0 +1,130 @@
+{
+  "dataset_size": 900,
+  "train_size": 675,
+  "test_size": 225,
+  "train_seconds": 77.17,
+  "obfuscation_curve": {
+    "Clean_Banglish": {
+      "level": 0,
+      "regex": {
+        "precision": 1.0,
+        "recall": 0.9204,
+        "f1": 0.9585,
+        "auroc": 0.9602
+      },
+      "distilbert": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      },
+      "hybrid": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      }
+    },
+    "Spacing_Hyphenation": {
+      "level": 1,
+      "regex": {
+        "precision": 1.0,
+        "recall": 0.4602,
+        "f1": 0.6303,
+        "auroc": 0.7301
+      },
+      "distilbert": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      },
+      "hybrid": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      }
+    },
+    "Bangla_Digit_Mixing": {
+      "level": 2,
+      "regex": {
+        "precision": 1.0,
+        "recall": 0.8673,
+        "f1": 0.9289,
+        "auroc": 0.9336
+      },
+      "distilbert": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      },
+      "hybrid": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      }
+    },
+    "Leetspeak_Noise": {
+      "level": 3,
+      "regex": {
+        "precision": 1.0,
+        "recall": 0.2566,
+        "f1": 0.4085,
+        "auroc": 0.6283
+      },
+      "distilbert": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      },
+      "hybrid": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "auroc": 1.0
+      }
+    }
+  },
+  "per_entity_clean": {
+    "BENIGN": {
+      "count": 112,
+      "regex_fpr": 0.0,
+      "distilbert_fpr": 0.0,
+      "hybrid_fpr": 0.0
+    },
+    "CONTEXTUAL_FINANCIAL": {
+      "count": 22,
+      "regex_recall": 0.5909,
+      "distilbert_recall": 1.0,
+      "hybrid_recall": 1.0
+    },
+    "CONTEXTUAL_MEDICAL": {
+      "count": 23,
+      "regex_recall": 1.0,
+      "distilbert_recall": 1.0,
+      "hybrid_recall": 1.0
+    },
+    "MFS_BKASH": {
+      "count": 23,
+      "regex_recall": 1.0,
+      "distilbert_recall": 1.0,
+      "hybrid_recall": 1.0
+    },
+    "NID_BANGLISH": {
+      "count": 23,
+      "regex_recall": 1.0,
+      "distilbert_recall": 1.0,
+      "hybrid_recall": 1.0
+    },
+    "PHONE_BANGLISH": {
+      "count": 22,
+      "regex_recall": 1.0,
+      "distilbert_recall": 1.0,
+      "hybrid_recall": 1.0
+    }
+  }
+}

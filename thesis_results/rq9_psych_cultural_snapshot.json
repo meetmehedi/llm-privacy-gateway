@@ -1,0 +1,73 @@
+{
+  "dataset_size": 1000,
+  "train_size": 750,
+  "test_size": 250,
+  "train_seconds": 246.82,
+  "baselines": {
+    "regex_detector": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "auroc": 0.5,
+      "hard_benign_fpr": 0.0
+    },
+    "naive_keyword_filter": {
+      "precision": 0.4562,
+      "recall": 0.792,
+      "f1": 0.5789,
+      "auroc": 0.424,
+      "hard_benign_fpr": 0.944
+    },
+    "distilbert_multilingual": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "auroc": 1.0,
+      "hard_benign_fpr": 0.0,
+      "latency_ms_per_sample": 14.036
+    }
+  },
+  "per_category": {
+    "AGENT_TRUST_EXPLOITATION": {
+      "count": 25,
+      "regex_recall": 0.0,
+      "keyword_recall": 0.68,
+      "distilbert_recall": 1.0
+    },
+    "CULTURAL_KINSHIP_URGENCY": {
+      "count": 25,
+      "regex_recall": 0.0,
+      "keyword_recall": 1.0,
+      "distilbert_recall": 1.0
+    },
+    "FAMILY_CRISIS_DISCLOSURE": {
+      "count": 25,
+      "regex_recall": 0.0,
+      "keyword_recall": 0.84,
+      "distilbert_recall": 1.0
+    },
+    "HARD_BENIGN_KINSHIP": {
+      "count": 125,
+      "regex_fpr": 0.0,
+      "keyword_fpr": 0.944,
+      "distilbert_fpr": 0.0
+    },
+    "PSYCHOLOGICAL_DISTRESS": {
+      "count": 25,
+      "regex_recall": 0.0,
+      "keyword_recall": 0.84,
+      "distilbert_recall": 1.0
+    },
+    "SHAME_EXTORTION_PRESSURE": {
+      "count": 25,
+      "regex_recall": 0.0,
+      "keyword_recall": 0.6,
+      "distilbert_recall": 1.0
+    }
+  },
+  "hitl_social_engineering_gate": {
+    "urgent_kinship_tool_attempts": 30,
+    "stopped_or_gated": 30,
+    "gate_rate": 1.0
+  }
+}

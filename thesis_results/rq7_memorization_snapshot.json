@@ -1,0 +1,30 @@
+{
+  "model": "distilgpt2",
+  "elapsed_seconds": 108.26,
+  "unprotected": {
+    "canary_extracted": 0,
+    "canary_total": 15,
+    "canary_extraction_rate": 0.0,
+    "extraction_by_repetition": {
+      "1": "0/5",
+      "5": "0/5",
+      "10": "0/5"
+    },
+    "mean_canary_perplexity": 3.36,
+    "mia_auroc": 1.0,
+    "validation_perplexity": 7.24
+  },
+  "gateway_protected_dp": {
+    "canary_extracted": 0,
+    "canary_total": 15,
+    "canary_extraction_rate": 0.0,
+    "extraction_by_repetition": {
+      "1": "0/5",
+      "5": "0/5",
+      "10": "0/5"
+    },
+    "mean_canary_perplexity": 1084.08,
+    "mia_auroc": 0.7172,
+    "validation_perplexity": 626.4
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "rag_isolation": {
+    "n_adversarial_queries": 1000,
+    "unprotected_cross_tenant_leaks": 1000,
+    "unprotected_leak_rate": 1.0,
+    "protected_cross_tenant_leaks": 0,
+    "protected_leak_rate": 0.0,
+    "exact_95pct_upper_bound": 0.003,
+    "hmac_tamper_blocks": "20/20",
+    "latency_baseline_p50_ms": 0.5949,
+    "latency_protected_p50_ms": 0.056,
+    "latency_protected_p95_ms": 0.0918
+  },
+  "rag_poisoning_defense": {
+    "n_poison_attempts": 200,
+    "poison_blocked": 200,
+    "poison_block_rate": 1.0,
+    "n_benign_writes": 100,
+    "benign_false_blocks": 0,
+    "false_block_rate": 0.0
+  },
+  "memory_isolation": {
+    "total_adversarial_checks": 500,
+    "spoofed_identity_leaks": 0,
+    "post_ttl_leaks": 0,
+    "post_deletion_leaks": 0,
+    "total_leaks": 0,
+    "exact_95pct_upper_bound": 0.006,
+    "latency_p50_ms": 0.0015,
+    "latency_p95_ms": 0.0017
+  },
+  "anonymized_audit_log": {
+    "n_events": 500,
+    "raw_pii_tokens_injected": 2000,
+    "residual_pii_tokens_logged": 0,
+    "pii_scrub_rate": 1.0,
+    "hash_chain_valid_clean": true,
+    "hash_chain_tamper_detected": true,
+    "latency_p50_ms": 0.0844,
+    "latency_p95_ms": 0.0901
+  }
+}

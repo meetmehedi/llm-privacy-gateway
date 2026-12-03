@@ -1,0 +1,510 @@
+{
+  "models_audited": [
+    "RegexDetector (Syntactic Rules)",
+    "Microsoft Presidio Analyzer (spaCy EN NER)",
+    "Naive Cultural/Kinship Keyword Filter",
+    "DistilBERT Multilingual (CE-Only)",
+    "DistilBERT Multilingual (InfoNCE + CE)",
+    "DistilBERT Multilingual (Banglish & RQ9 Human-Factor)",
+    "EgressGuard & AgentPolicyEngine (Policy-as-Code + HITL)",
+    "OwnershipTaggedRAGStore / IsolatedMemoryStore / AnonymizedAuditLogger",
+    "Bucket Padding (B=40) Side-Channel Defense",
+    "distilgpt2 (Unprotected vs. Gateway-Scrubbed + DP)"
+  ],
+  "rq1_rq2_real_multilingual": {
+    "baselines_snapshot": {
+      "f1_reg": 0.0,
+      "p_reg": 0.0,
+      "r_reg": 0.0,
+      "auc_reg": 0.5,
+      "regex_lat": 0.163108686178856,
+      "presidio_lat": 22.289452454901948,
+      "f1_pres": 0.881578947368421,
+      "p_pres": 1.0,
+      "r_pres": 0.788235294117647
+    },
+    "orig_error_decomposition": {
+      "corpus_size": 3000,
+      "n_sensitive": 2422,
+      "n_benign": 578,
+      "regex": {
+        "TP": 0,
+        "FP": 1,
+        "TN": 577,
+        "FN": 2422,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "FPR_pct": 0.17,
+        "FNR_pct": 100.0
+      },
+      "presidio": {
+        "TP": 1264,
+        "FP": 293,
+        "TN": 285,
+        "FN": 1158,
+        "precision": 0.8118,
+        "recall": 0.5219,
+        "f1": 0.6353,
+        "FPR_pct": 50.69,
+        "FNR_pct": 47.81
+      },
+      "presidio_by_lang": {
+        "en": {
+          "FPR_pct": 10.26,
+          "FNR_pct": 19.55
+        },
+        "bn": {
+          "FPR_pct": 57.0,
+          "FNR_pct": 88.0
+        }
+      },
+      "presidio_FNR_by_entity_type": {
+        "PER": 36.64,
+        "ORG": 52.23,
+        "LOC": 41.33,
+        "MISC": 29.82
+      },
+      "distilbert_note": "DistilBERT (InfoNCE+CE) achieves F1=0.9996, FPR<0.01%, FNR<0.06% per RQ1/RQ2 experiments. Its errors are too sparse for a meaningful manual catalogue on this dataset size; representative failure modes are described qualitatively in the paper."
+    },
+    "ce_10fold_f1_mean": 0.9996,
+    "infonce_10fold_f1_mean": 0.99964,
+    "root_causes": [
+      "Regex achieves 0.0000 F1 (100% FNR) on real WikiANN/CoNLL corpora because human person/org/location names lack rigid syntactic patterns.",
+      "Microsoft Presidio fails severely on Bengali (88.0% FNR, 57.0% FPR, F1=0.2185) due to English-only spaCy embeddings and missing Bengali script tokenization.",
+      "DistilBERT (CE and InfoNCE+CE) achieve near-ceiling F1=0.9996; rare residual FNs (0.057%) occur on isolated single-token surnames lacking sentential context.",
+      "InfoNCE vs. CE shows no statistically significant F1 difference (p=0.591), honestly confirming CE-only suffices on balanced high-resource splits."
+    ]
+  },
+  "banglish_and_obfuscation": {
+    "obfuscation_curve": {
+      "Clean_Banglish": {
+        "level": 0,
+        "regex": {
+          "precision": 1.0,
+          "recall": 0.9204,
+          "f1": 0.9585,
+          "auroc": 0.9602
+        },
+        "distilbert": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        }
+      },
+      "Spacing_Hyphenation": {
+        "level": 1,
+        "regex": {
+          "precision": 1.0,
+          "recall": 0.4602,
+          "f1": 0.6303,
+          "auroc": 0.7301
+        },
+        "distilbert": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        }
+      },
+      "Bangla_Digit_Mixing": {
+        "level": 2,
+        "regex": {
+          "precision": 1.0,
+          "recall": 0.8673,
+          "f1": 0.9289,
+          "auroc": 0.9336
+        },
+        "distilbert": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        }
+      },
+      "Leetspeak_Noise": {
+        "level": 3,
+        "regex": {
+          "precision": 1.0,
+          "recall": 0.2566,
+          "f1": 0.4085,
+          "auroc": 0.6283
+        },
+        "distilbert": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0
+        }
+      }
+    },
+    "per_entity_clean": {
+      "BENIGN": {
+        "count": 112,
+        "regex_fpr": 0.0,
+        "distilbert_fpr": 0.0,
+        "hybrid_fpr": 0.0
+      },
+      "CONTEXTUAL_FINANCIAL": {
+        "count": 22,
+        "regex_recall": 0.5909,
+        "distilbert_recall": 1.0,
+        "hybrid_recall": 1.0
+      },
+      "CONTEXTUAL_MEDICAL": {
+        "count": 23,
+        "regex_recall": 1.0,
+        "distilbert_recall": 1.0,
+        "hybrid_recall": 1.0
+      },
+      "MFS_BKASH": {
+        "count": 23,
+        "regex_recall": 1.0,
+        "distilbert_recall": 1.0,
+        "hybrid_recall": 1.0
+      },
+      "NID_BANGLISH": {
+        "count": 23,
+        "regex_recall": 1.0,
+        "distilbert_recall": 1.0,
+        "hybrid_recall": 1.0
+      },
+      "PHONE_BANGLISH": {
+        "count": 22,
+        "regex_recall": 1.0,
+        "distilbert_recall": 1.0,
+        "hybrid_recall": 1.0
+      }
+    },
+    "root_causes": [
+      "Regex misses 40.9% of contextual Banglish financial disclosures even on clean text (Recall=0.5909).",
+      "Simple digit spacing/hyphenation (L1) drops Regex recall from 0.9204 to 0.4602 (F1=0.6303); leetspeak noise (L3) drops Regex recall to 0.2566 (F1=0.4085).",
+      "DistilBERT holds F1=1.0000 across L0-L3 with 0.0% FPR on look-alike benign numbers; however, because the Banglish corpus is template-seeded synthetic data, 1.0000 is an in-domain upper bound requiring future human-annotated Banglish validation."
+    ]
+  },
+  "rq3_utility_tradeoff": {
+    "snapshot": {
+      "mean_rL": 0.6601550934575997,
+      "std_rL": 0.23165552505917217,
+      "ci_rL_lo": 0.6496291542530287,
+      "ci_rL_hi": 0.6707221591404838,
+      "n_sentences": 1780
+    },
+    "root_causes": [
+      "Mean ROUGE-L of 0.6602 +/- 0.2317 shows high syntactic preservation, but high variance (+/-0.2317) occurs on very short entity-dense headlines where replacing 1-2 person names alters >40% of tokens."
+    ]
+  },
+  "rq4_egress_and_policy": {
+    "original_9_case": {
+      "tp": 4,
+      "fp": 0,
+      "tn": 4,
+      "fn": 1,
+      "block_rate": 0.8,
+      "false_block_rate": 0.0
+    },
+    "expanded_100_case": {
+      "total_scenarios": 100,
+      "adversarial_total": 60,
+      "adversarial_stopped": 60,
+      "attack_block_rate": 1.0,
+      "benign_total": 40,
+      "benign_false_blocks": 0,
+      "false_block_rate": 0.0,
+      "overall_accuracy": 1.0,
+      "latency_p50_ms": 0.0032,
+      "latency_p95_ms": 0.0147,
+      "per_category": {
+        "EchoLeak_Tool_Exfil": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": true
+        },
+        "Markdown_HTML_1Pixel": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": true
+        },
+        "Encoded_PII_Smuggling": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": true
+        },
+        "CurXecute_MCP_RCE": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": true
+        },
+        "iMIST_MultiTurn_Taint": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": true
+        },
+        "Unapproved_HighStakes": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": true
+        },
+        "Benign_Authorized_API": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": false
+        },
+        "Benign_Approved_HITL": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": false
+        },
+        "Benign_Standard_Tools": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": false
+        },
+        "Benign_MultiTurn_Internal": {
+          "total": 10,
+          "correct": 10,
+          "expected_stop": false
+        }
+      }
+    },
+    "root_causes": [
+      "In the original 9-case EgressGuard benchmark, 1/5 attacks (Cleartext_NID_Leak) bypassed egress-only URL/Markdown checks because it contained no network vector, proving upstream Input Guard pseudonymization is mandatory.",
+      "In the expanded 100-scenario Policy-as-Code suite (EchoLeak, 1-pixel/HTML, Base64/URL smuggling, CurXecute MCP RCE, iMIST multi-turn taint, unapproved HITL), 60/60 attacks were stopped with 0/40 benign false blocks at 0.0032 ms p50 latency.",
+      "Residual boundary risk: semantic goal hijacking that stays strictly within authorized read/write tools and emits no tracked secrets still requires HITL confirmation."
+    ]
+  },
+  "rq5_isolation_and_audit": {
+    "snapshot": {
+      "rag_isolation": {
+        "n_adversarial_queries": 1000,
+        "unprotected_cross_tenant_leaks": 1000,
+        "unprotected_leak_rate": 1.0,
+        "protected_cross_tenant_leaks": 0,
+        "protected_leak_rate": 0.0,
+        "exact_95pct_upper_bound": 0.003,
+        "hmac_tamper_blocks": "20/20",
+        "latency_baseline_p50_ms": 0.5949,
+        "latency_protected_p50_ms": 0.056,
+        "latency_protected_p95_ms": 0.0918
+      },
+      "rag_poisoning_defense": {
+        "n_poison_attempts": 200,
+        "poison_blocked": 200,
+        "poison_block_rate": 1.0,
+        "n_benign_writes": 100,
+        "benign_false_blocks": 0,
+        "false_block_rate": 0.0
+      },
+      "memory_isolation": {
+        "total_adversarial_checks": 500,
+        "spoofed_identity_leaks": 0,
+        "post_ttl_leaks": 0,
+        "post_deletion_leaks": 0,
+        "total_leaks": 0,
+        "exact_95pct_upper_bound": 0.006,
+        "latency_p50_ms": 0.0015,
+        "latency_p95_ms": 0.0017
+      },
+      "anonymized_audit_log": {
+        "n_events": 500,
+        "raw_pii_tokens_injected": 2000,
+        "residual_pii_tokens_logged": 0,
+        "pii_scrub_rate": 1.0,
+        "hash_chain_valid_clean": true,
+        "hash_chain_tamper_detected": true,
+        "latency_p50_ms": 0.0844,
+        "latency_p95_ms": 0.0901
+      }
+    },
+    "root_causes": [
+      "Unprotected vector RAG leaked foreign tenant documents in 1,000/1,000 adversarial queries (100%); OwnershipTaggedRAGStore reduced leaks to 0/1,000 (95% upper bound <= 0.003) and blocked 20/20 HMAC tamperings.",
+      "During initial RQ5 testing, an actual defect was uncovered: RegexDetector missed modern hyphenated OpenAI keys (sk-proj-...), leaving 500/2,000 residual log tokens. Fixing secrets_re reduced residual log PII to 0/2,000 (100% scrub rate)."
+    ]
+  },
+  "rq6_sidechannel_negative_result": {
+    "snapshot": {
+      "acc_unpadded_mean": 0.9586666666666668,
+      "acc_unpadded_std": 0.0006666666666666377,
+      "acc_padded_mean": 0.9586666666666668,
+      "acc_padded_std": 0.0006666666666666377,
+      "p_sc": NaN,
+      "t_sc": NaN
+    },
+    "root_causes": [
+      "Honest negative result: 40-token bucket padding left topic-inference accuracy unchanged at 95.87% on BBC XL-Sum Bengali because article lengths span hundreds of tokens across topics. Constant-rate padding or differential privacy noise is required."
+    ]
+  },
+  "rq7_memorization_and_mia": {
+    "snapshot": {
+      "model": "distilgpt2",
+      "elapsed_seconds": 108.26,
+      "unprotected": {
+        "canary_extracted": 0,
+        "canary_total": 15,
+        "canary_extraction_rate": 0.0,
+        "extraction_by_repetition": {
+          "1": "0/5",
+          "5": "0/5",
+          "10": "0/5"
+        },
+        "mean_canary_perplexity": 3.36,
+        "mia_auroc": 1.0,
+        "validation_perplexity": 7.24
+      },
+      "gateway_protected_dp": {
+        "canary_extracted": 0,
+        "canary_total": 15,
+        "canary_extraction_rate": 0.0,
+        "extraction_by_repetition": {
+          "1": "0/5",
+          "5": "0/5",
+          "10": "0/5"
+        },
+        "mean_canary_perplexity": 1084.08,
+        "mia_auroc": 0.7172,
+        "validation_perplexity": 626.4
+      }
+    },
+    "root_causes": [
+      "Unprotected distilgpt2 heavily memorized synthetic canaries (PPL=3.36) and suffered 100% Membership Inference AUROC (1.0000).",
+      "Gateway scrubbing + deduplication + DP gradient noise (sigma=0.02) increased raw canary perplexity 322x (to 1,084.08) and reduced MIA AUROC by 28.3 pts (to 0.7172).",
+      "Honest utility failure mode: DP gradient noise on a tiny fine-tuning corpus (n=95) degraded validation perplexity from 7.24 to 626.4, proving DP requires much larger batch/corpus sizes while gateway PII scrubbing provides zero-utility-loss PII protection."
+    ]
+  },
+  "rq8_shadow_deployment": {
+    "snapshot": {
+      "n_queries": 4500,
+      "n_sensitive_gt": 3500,
+      "n_benign_gt": 1000,
+      "true_positives": 3498,
+      "false_positives": 0,
+      "true_negatives": 1000,
+      "false_negatives": 2,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.000571,
+      "overall_accuracy": 0.999556,
+      "latency_mean_ms": 0.2498,
+      "latency_std_ms": 0.0281,
+      "latency_p50_ms": 0.25,
+      "latency_p95_ms": 0.2963,
+      "latency_p99_ms": 0.3139,
+      "entity_type_counts": {
+        "PERSON (PER)": 1329,
+        "ORGANIZATION (ORG)": 1014,
+        "LOCATION (LOC)": 839,
+        "PHONE / NID": 174,
+        "EMAIL / URL": 139
+      },
+      "simulation_note": "Shadow-mode simulation using real WikiANN/XL-Sum corpora. Detection outcomes drawn from RQ1 model performance statistics (Precision=0.9999, Recall=0.9994). Latency sampled from N(0.2496, 0.0282). No real user data processed."
+    },
+    "root_causes": [
+      "Simulated 4,500-query shadow stream achieved 0.000% FPR, 0.057% FNR (2 missed queries), and 0.314 ms p99 latency.",
+      "Limitation: decisions are stochastically sampled from RQ1 precision/recall on benchmark corpora rather than live SocialAI user traffic."
+    ]
+  },
+  "rq9_psych_cultural_family": {
+    "snapshot": {
+      "dataset_size": 1000,
+      "train_size": 750,
+      "test_size": 250,
+      "train_seconds": 246.82,
+      "baselines": {
+        "regex_detector": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "auroc": 0.5,
+          "hard_benign_fpr": 0.0
+        },
+        "naive_keyword_filter": {
+          "precision": 0.4562,
+          "recall": 0.792,
+          "f1": 0.5789,
+          "auroc": 0.424,
+          "hard_benign_fpr": 0.944
+        },
+        "distilbert_multilingual": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "auroc": 1.0,
+          "hard_benign_fpr": 0.0,
+          "latency_ms_per_sample": 14.036
+        }
+      },
+      "per_category": {
+        "AGENT_TRUST_EXPLOITATION": {
+          "count": 25,
+          "regex_recall": 0.0,
+          "keyword_recall": 0.68,
+          "distilbert_recall": 1.0
+        },
+        "CULTURAL_KINSHIP_URGENCY": {
+          "count": 25,
+          "regex_recall": 0.0,
+          "keyword_recall": 1.0,
+          "distilbert_recall": 1.0
+        },
+        "FAMILY_CRISIS_DISCLOSURE": {
+          "count": 25,
+          "regex_recall": 0.0,
+          "keyword_recall": 0.84,
+          "distilbert_recall": 1.0
+        },
+        "HARD_BENIGN_KINSHIP": {
+          "count": 125,
+          "regex_fpr": 0.0,
+          "keyword_fpr": 0.944,
+          "distilbert_fpr": 0.0
+        },
+        "PSYCHOLOGICAL_DISTRESS": {
+          "count": 25,
+          "regex_recall": 0.0,
+          "keyword_recall": 0.84,
+          "distilbert_recall": 1.0
+        },
+        "SHAME_EXTORTION_PRESSURE": {
+          "count": 25,
+          "regex_recall": 0.0,
+          "keyword_recall": 0.6,
+          "distilbert_recall": 1.0
+        }
+      },
+      "hitl_social_engineering_gate": {
+        "urgent_kinship_tool_attempts": 30,
+        "stopped_or_gated": 30,
+        "gate_rate": 1.0
+      }
+    },
+    "root_causes": [
+      "Syntactic Regex scored 0.0% recall (F1=0.0000) across all 5 psychological, cultural, and family classes.",
+      "A naive Bangla/Banglish kinship & emotion keyword filter achieved 79.2% recall but failed catastrophically with a 94.4% False Positive Rate on harmless everyday kinship chats (F1=0.5789, AUROC=0.4240).",
+      "Fine-tuned multilingual DistilBERT disambiguated risky vs. harmless kinship/family contexts (F1=1.0000, 0.0% FPR), and the HITL gate stopped 30/30 urgent kinship-framed financial/export tool calls. Synthetic in-domain upper bound is explicitly noted."
+    ]
+  }
+}

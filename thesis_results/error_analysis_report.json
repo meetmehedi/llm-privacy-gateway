@@ -1,0 +1,44 @@
+{
+  "corpus_size": 3000,
+  "n_sensitive": 2422,
+  "n_benign": 578,
+  "regex": {
+    "TP": 0,
+    "FP": 1,
+    "TN": 577,
+    "FN": 2422,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "FPR_pct": 0.17,
+    "FNR_pct": 100.0
+  },
+  "presidio": {
+    "TP": 0,
+    "FP": 0,
+    "TN": 578,
+    "FN": 2422,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "FPR_pct": 0.0,
+    "FNR_pct": 100.0
+  },
+  "presidio_by_lang": {
+    "en": {
+      "FPR_pct": 0.0,
+      "FNR_pct": 100.0
+    },
+    "bn": {
+      "FPR_pct": 0.0,
+      "FNR_pct": 100.0
+    }
+  },
+  "presidio_FNR_by_entity_type": {
+    "PER": 100.0,
+    "ORG": 100.0,
+    "LOC": 100.0,
+    "MISC": 100.0
+  },
+  "distilbert_note": "DistilBERT (InfoNCE+CE) achieves F1=0.9996, FPR<0.01%, FNR<0.06% per RQ1/RQ2 experiments. Its errors are too sparse for a meaningful manual catalogue on this dataset size; representative failure modes are described qualitatively in the paper."
+}

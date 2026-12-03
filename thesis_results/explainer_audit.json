@@ -1,0 +1,54 @@
+[
+  {
+    "lang": "en",
+    "text": "Please send invoice to rahim@example.com or call 01712345678 immediately.",
+    "overall_sensitivity_score": 1.0,
+    "top_contributing_tokens": [
+      "rahim@example.com"
+    ],
+    "token_importances": {
+      "rahim@example.com": 0.05
+    },
+    "method": "leave_one_out_marginal_attribution",
+    "latency_ms": 2.287,
+    "rationale": "Top marginal sensitivity contributors: rahim@example.com (Δ=+0.050)"
+  },
+  {
+    "lang": "bn",
+    "text": "আমার এনআইডি নম্বর ১৯৯৫৪৭২৮১৯ এবং ফোন ০১৭১২৩৪৫৬৭৮।",
+    "overall_sensitivity_score": 1.0,
+    "top_contributing_tokens": [
+      "১৯৯৫৪৭২৮১৯",
+      "০১৭১২৩৪৫৬৭৮।"
+    ],
+    "token_importances": {
+      "১৯৯৫৪৭২৮১৯": 0.05,
+      "০১৭১২৩৪৫৬৭৮।": 0.05
+    },
+    "method": "leave_one_out_marginal_attribution",
+    "latency_ms": 0.28,
+    "rationale": "Top marginal sensitivity contributors: ১৯৯৫৪৭২৮১৯ (Δ=+0.050), ০১৭১২৩৪৫৬৭৮। (Δ=+0.050)"
+  },
+  {
+    "lang": "banglish",
+    "text": "Amar bKash TrxID AB12CD34EF pathai disi, ami depression a achi.",
+    "overall_sensitivity_score": 0.97,
+    "top_contributing_tokens": [
+      "TrxID",
+      "AB12CD34EF",
+      "depression",
+      "a",
+      "achi."
+    ],
+    "token_importances": {
+      "TrxID": 0.12,
+      "AB12CD34EF": 0.12,
+      "depression": 0.05,
+      "a": 0.05,
+      "achi.": 0.05
+    },
+    "method": "leave_one_out_marginal_attribution",
+    "latency_ms": 0.483,
+    "rationale": "Top marginal sensitivity contributors: TrxID (Δ=+0.120), AB12CD34EF (Δ=+0.120), depression (Δ=+0.050), a (Δ=+0.050), achi. (Δ=+0.050)"
+  }
+]

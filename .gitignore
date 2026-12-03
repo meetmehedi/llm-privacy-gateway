@@ -1,0 +1,33 @@
+# Python & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Private notes, publisher PDFs, drafts, proposals & submission bundles
+direction.md
+Guide for authors*.pdf
+How to Get Published*.pdf
+Thesis_Proposal_LLM_Privacy_Gateway.md
+thesis_proposal_simple.*
+IEEE_TDSC_Submission/
+overleaf_cose_submission/
+overleaf_tdsc_submission/
+tdsc_supplementary_material/
+*.zip
+paper/
+LLM_Privacy_Gateway_Thesis.ipynb
