@@ -24,6 +24,7 @@ class NeuralPrivacyDetector:
         self.loaded = False
         self.model_name = "distilbert-base-multilingual-cased"
         self.threshold = 0.70
+        self.temperature = 1.0
         self.device = "cpu"
         self._tokenizer = None
         self._model = None
@@ -44,6 +45,7 @@ class NeuralPrivacyDetector:
                 with open(cal_path, "r") as f:
                     cal = json.load(f)
                 self.threshold = float(cal.get("threshold", 0.70))
+                self.temperature = float(cal.get("temperature", 1.0))
                 self.model_name = cal.get("base_model", self.model_name)
 
             if torch.backends.mps.is_available():
@@ -82,7 +84,7 @@ class NeuralPrivacyDetector:
         )
         enc = {k: v.to(self.device) for k, v in enc.items()}
         with torch.no_grad():
-            logits = self._model(**enc).logits
+            logits = self._model(**enc).logits / max(self.temperature, 1e-3)
             prob = float(torch.softmax(logits, dim=-1)[0, 1].item())
 
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 3)
