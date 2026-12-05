@@ -50,6 +50,11 @@ class RegexDetector(BaseDetector):
         self.nid_bn = re.compile(
             r'(?:এনআইডি|জাতীয় পরিচয়পত্র|আইডি)?\s*:?\s*([০-৯]{10}|[০-৯]{13}|[০-৯]{17})\b'
         )
+        # Contextual NID cue (catches explicit "nid is 12321133" / "national id: 12345678" without false-positiving standalone numbers)
+        self.nid_contextual = re.compile(
+            r'(?:\b(?:nid|national\s+id|nid\s+card)|(?:এনআইডি|জাতীয়\s+পরিচয়পত্র))\s*(?:is|no\.?|number|নং|হলো|:|-)\s*(\d{6,17}|[০-৯]{6,17})',
+            re.IGNORECASE
+        )
 
         # 4. Mobile Financial Services (bKash / Nagad / Rocket transaction IDs & personal accounts)
         self.mfs_trx = re.compile(
@@ -148,6 +153,19 @@ class RegexDetector(BaseDetector):
                 confidence=0.90,
                 detector="regex",
                 explanation="Matched Bangladesh National ID in Bangla numerals."
+            ))
+
+        for match in self.nid_contextual.finditer(text):
+            span_text = match.group(1)
+            offset = match.start(1)
+            spans.append(SensitiveSpan(
+                start=offset,
+                end=offset + len(span_text),
+                text=span_text,
+                entity_type=EntityType.NID,
+                confidence=0.92,
+                detector="regex",
+                explanation="Matched contextual National ID number following explicit NID cue."
             ))
 
         # --- MFS / TrxID Check ---

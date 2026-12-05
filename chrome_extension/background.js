@@ -82,6 +82,7 @@ function offlineSanitize(text) {
     { type: "PHONE_NUMBER", regex: /(?:\+?৮৮০|৮৮০|০)১[৩-৯][০-৯]{8}/g },
     { type: "NID", regex: /\b(?:\d{10}|\d{13}|\d{17})\b/g },
     { type: "NID", regex: /(?:[০-৯]{10}|[০-৯]{13}|[০-৯]{17})/g },
+    { type: "NID", regex: /(?<=(?:\b(?:nid|national\s+id)|(?:এনআইডি))\s*(?:is|no\.?|number|:|-)\s*)(?:\d{6,17}|[০-৯]{6,17})/gi },
     { type: "CREDIT_CARD", regex: /\b(?:\d{4}[- ]?){3}\d{4}\b/g },
     { type: "IP_ADDRESS", regex: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g }
   ];
