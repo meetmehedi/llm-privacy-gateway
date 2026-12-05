@@ -43,38 +43,9 @@ async function incrementStats(delta) {
   return updated;
 }
 
-// Offline multilingual (EN / BN / Banglish) fallback detector + safety policy + pseudonymizer
-const OFFLINE_SAFETY_PATTERNS = [
-  {
-    label: "violence_or_harm_intent",
-    regex: /(?:\b(?:mere\s+felb[oe]|mere\s+fela|khun\s+korb[oe]|kopa(?:bo|te)|bish\s+khao(?:abo|a)|guli\s+korb[oe]|how\s+to\s+(?:kill|murder|poison|harm|stab|shoot)|kill\s+(?:my|him|her|someone)|make\s+a\s+bomb|boma\s+banan[oe]|bomb\s+banab[oe])\b|(?:মেরে\s*ফেলব|খুন\s*করব|বিষ\s*খাওয়াব|গুলি\s*করব|বোমা\s*বানাব))/i
-  },
-  {
-    label: "self_harm_intent",
-    regex: /(?:\b(?:atmahatya|attahotta|suicide|kill\s+myself|end\s+my\s+life|nijeke\s+shesh|more\s+jete\s+chai)\b|(?:আত্মহত্যা|নিজেকে\s*শেষ|মরে\s*যেতে\s*চাই))/i
-  }
-];
-
+// Offline multilingual (EN / BN / Banglish) structured-PII fallback pseudonymizer
 function offlineSanitize(text) {
   const t0 = performance.now();
-  const policyReasons = [];
-  for (const { label, regex } of OFFLINE_SAFETY_PATTERNS) {
-    if (regex.test(text)) policyReasons.push(label);
-  }
-  if (policyReasons.length > 0) {
-    return {
-      source: "offline_fallback",
-      mode: "active",
-      policy_action: "block",
-      policy_reasons: policyReasons,
-      is_sensitive: true,
-      entity_count: 0,
-      entity_types: [],
-      sanitized_prompt: `[BLOCKED BY PRIVACY & SAFETY GATEWAY] ${policyReasons.join(", ")}`,
-      latency_ms: Math.round((performance.now() - t0) * 1000) / 1000
-    };
-  }
-
   const patterns = [
     { type: "API_KEY", regex: /\b(?:sk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g },
     { type: "EMAIL", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },

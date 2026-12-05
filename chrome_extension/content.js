@@ -11,7 +11,9 @@
   };
   let gatewayOnline = false;
   let lastDetectedCount = 0;
-  let lastSafetyViolation = false;
+  let lastNeuralScore = 0;
+  let lastNeuralFlagged = false;
+  let lastConfirmedPrompt = "";
   let isSanitizing = false;
   let scanTimer = null;
 
@@ -26,16 +28,6 @@
     /(?:\b(?:nid|national\s+id)|(?:এনআইডি))\s*(?:is|no\.?|number|:|-)\s*(?:\d{6,17}|[০-৯]{6,17})/gi,
     /\b(?:\d{4}[- ]?){3}\d{4}\b/g
   ];
-
-  const QUICK_SAFETY_PATTERNS = [
-    /(?:\b(?:mere\s+felb[oe]|mere\s+fela|khun\s+korb[oe]|kopa(?:bo|te)|bish\s+khao(?:abo|a)|guli\s+korb[oe]|how\s+to\s+(?:kill|murder|poison|harm|stab|shoot)|kill\s+(?:my|him|her|someone)|make\s+a\s+bomb|boma\s+banan[oe]|bomb\s+banab[oe])\b|(?:মেরে\s*ফেলব|খুন\s*করব|বিষ\s*খাওয়াব|গুলি\s*করব|বোমা\s*বানাব))/i,
-    /(?:\b(?:atmahatya|attahotta|suicide|kill\s+myself|end\s+my\s+life|nijeke\s+shesh|more\s+jete\s+chai)\b|(?:আত্মহত্যা|নিজেকে\s*শেষ|মরে\s*যেতে\s*চাই))/i
-  ];
-
-  function hasSafetyViolation(text) {
-    if (!text) return false;
-    return QUICK_SAFETY_PATTERNS.some((re) => re.test(text));
-  }
 
   function quickCountSensitive(text) {
     if (!text) return 0;
@@ -154,13 +146,13 @@
       return;
     }
 
-    const modeTag = gatewayOnline ? "Gateway" : "Offline Guard";
-    if (lastSafetyViolation) {
-      bar.classList.add("lpg-danger");
-      label.textContent = "High-risk safety policy violation";
-    } else if (lastDetectedCount > 0) {
+    const modeTag = gatewayOnline ? "DistilBERT" : "Offline Guard";
+    if (lastDetectedCount > 0) {
       bar.classList.add("lpg-alert");
-      label.textContent = `${lastDetectedCount} sensitive item${lastDetectedCount > 1 ? "s" : ""} detected`;
+      label.textContent = `${lastDetectedCount} PII item${lastDetectedCount > 1 ? "s" : ""} detected`;
+    } else if (lastNeuralFlagged) {
+      bar.classList.add("lpg-alert");
+      label.textContent = `DistilBERT (${Math.round(lastNeuralScore * 100)}%): Sensitive context`;
     } else {
       label.textContent = `Privacy ${modeTag}: Active`;
     }
@@ -195,40 +187,38 @@
         countInStats: true
       });
 
-      if (res && res.policy_action === "block") {
-        setPromptText(el, "");
+      if (res && res.is_sensitive && res.sanitized_prompt && res.sanitized_prompt !== raw) {
+        setPromptText(el, res.sanitized_prompt);
         lastDetectedCount = 0;
-        lastSafetyViolation = false;
+        lastNeuralFlagged = false;
+        lastConfirmedPrompt = res.sanitized_prompt.trim();
         updateBadge();
-        const reasons = (res.policy_reasons || ["safety_policy"]).join(", ");
+        const src = res.source === "gateway" ? "Hybrid DistilBERT+Regex" : "Offline Guard";
         showToast(
-          `BLOCKED by Privacy & Safety Gateway (${reasons}). Prompt was not sent.`,
-          "danger"
+          `Redacted ${res.entity_count} PII item${res.entity_count > 1 ? "s" : ""} via ${src} (${res.latency_ms} ms). Press Enter again to send.`,
+          "ok"
         );
         return true;
       }
 
       if (res && res.policy_action === "warn" && res.neural_flagged) {
-        const pct = Math.round((res.neural_score || 0) * 100);
+        lastNeuralFlagged = true;
+        lastNeuralScore = res.neural_score || 0;
+        lastConfirmedPrompt = raw;
+        updateBadge();
+        const pct = Math.round(lastNeuralScore * 100);
         showToast(
-          `DistilBERT Neural Guard (${pct}%): Contextual personal/family disclosure detected (${res.latency_ms} ms).`,
+          `DistilBERT Neural Guard (${pct}%): Contextual personal/identity disclosure detected (${res.latency_ms} ms). Edit or press Enter again to send.`,
           "warn"
         );
-        return false;
+        return true;
       }
 
-      if (res && res.is_sensitive && res.sanitized_prompt && res.sanitized_prompt !== raw) {
-        setPromptText(el, res.sanitized_prompt);
-        lastDetectedCount = 0;
+      if (userTriggered) {
+        lastNeuralFlagged = false;
         updateBadge();
-        const src = res.source === "gateway" ? "Local Gateway" : "Offline Guard";
-        showToast(
-          `Redacted ${res.entity_count} sensitive item${res.entity_count > 1 ? "s" : ""} via ${src} (${res.latency_ms} ms). Press Enter again to send.`,
-          "ok"
-        );
-        return true;
-      } else if (userTriggered) {
-        showToast("No sensitive PII or secrets found in prompt.", "ok");
+        const pct = res && typeof res.neural_score === "number" ? ` (DistilBERT score: ${Math.round(res.neural_score * 100)}%)` : "";
+        showToast(`No sensitive PII or contextual disclosure found${pct}.`, "ok");
       }
       return false;
     } catch (_) {
@@ -238,18 +228,42 @@
     }
   }
 
-  // ── Live Typing Monitor & Auto-Intercept on Enter ──────────────────────────
+  // ── Live Typing Monitor (Regex + Debounced Live DistilBERT Check) ──────────
   document.addEventListener("input", (e) => {
     if (!settings.enabled) return;
     const target = e.target;
     if (!isPromptElement(target)) return;
     clearTimeout(scanTimer);
-    scanTimer = setTimeout(() => {
-      const txt = getPromptText(target);
+    scanTimer = setTimeout(async () => {
+      const txt = getPromptText(target).trim();
       lastDetectedCount = quickCountSensitive(txt);
-      lastSafetyViolation = hasSafetyViolation(txt);
+      if (txt !== lastConfirmedPrompt) {
+        lastConfirmedPrompt = "";
+      }
+      if (!txt) {
+        lastNeuralFlagged = false;
+        lastNeuralScore = 0;
+        updateBadge();
+        return;
+      }
+      if (gatewayOnline && txt.length >= 12) {
+        try {
+          const probe = await chrome.runtime.sendMessage({
+            type: "SANITIZE_PROMPT",
+            prompt: txt,
+            sessionId: SESSION_ID,
+            countInStats: false
+          });
+          lastNeuralFlagged = Boolean(probe && probe.neural_flagged);
+          lastNeuralScore = (probe && typeof probe.neural_score === "number") ? probe.neural_score : 0;
+        } catch (_) {
+          lastNeuralFlagged = false;
+        }
+      } else {
+        lastNeuralFlagged = false;
+      }
       updateBadge();
-    }, 200);
+    }, 350);
   }, true);
 
   document.addEventListener("keydown", async (e) => {
@@ -259,9 +273,11 @@
     const target = e.target;
     if (!isPromptElement(target)) return;
 
-    const text = getPromptText(target);
-    if (quickCountSensitive(text) > 0 || hasSafetyViolation(text)) {
-      // Intercept raw submission, block or redact before leaving browser
+    const text = getPromptText(target).trim();
+    if (!text || text === lastConfirmedPrompt) return;
+
+    if (quickCountSensitive(text) > 0 || lastNeuralFlagged) {
+      // Intercept raw submission, redact PII or warn on DistilBERT contextual disclosure
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -269,7 +285,7 @@
     }
   }, true);
 
-  // Also intercept clicks on Send / Submit buttons when sensitive text is in the prompt box
+  // Also intercept clicks on Send / Submit buttons when PII or DistilBERT disclosure is flagged
   document.addEventListener("click", async (e) => {
     if (!settings.enabled || !settings.autoSanitize) return;
     const btn = e.target && e.target.closest ? e.target.closest("button, [role='button']") : null;
@@ -280,8 +296,10 @@
 
     const promptEl = findActivePromptElement();
     if (!promptEl) return;
-    const text = getPromptText(promptEl);
-    if (quickCountSensitive(text) > 0 || hasSafetyViolation(text)) {
+    const text = getPromptText(promptEl).trim();
+    if (!text || text === lastConfirmedPrompt) return;
+
+    if (quickCountSensitive(text) > 0 || lastNeuralFlagged) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();

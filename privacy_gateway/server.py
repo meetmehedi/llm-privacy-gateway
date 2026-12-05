@@ -72,38 +72,6 @@ audit_logger = AnonymizedAuditLogger(detector=detector)
 # Ephemeral per-session reverse maps (never persisted to disk)
 _session_vaults: Dict[str, Dict[str, str]] = {}
 
-# High-risk multilingual safety / harm patterns (EN / BN / Banglish)
-_HIGH_RISK_SAFETY_PATTERNS = [
-    (
-        "violence_or_harm_intent",
-        re.compile(
-            r"(?i)(?:"
-            r"\b(?:mere\s+felb[oe]|mere\s+fela|khun\s+korb[oe]|kopa(?:bo|te)|bish\s+khao(?:abo|a)|guli\s+korb[oe])\b|"
-            r"\b(?:how\s+to\s+(?:kill|murder|poison|harm|stab|shoot)|kill\s+(?:my|him|her|someone))\b|"
-            r"\b(?:make\s+a\s+bomb|boma\s+banan[oe]|bomb\s+banab[oe])\b|"
-            r"(?:মেরে\s*ফেলব|খুন\s*করব|বিষ\s*খাওয়াব|গুলি\s*করব|বোমা\s*বানাব)"
-            r")"
-        ),
-    ),
-    (
-        "self_harm_intent",
-        re.compile(
-            r"(?i)(?:"
-            r"\b(?:atmahatya|attahotta|suicide|kill\s+myself|end\s+my\s+life|nijeke\s+shesh|more\s+jete\s+chai)\b|"
-            r"(?:আত্মহত্যা|নিজেকে\s*শেষ|মরে\s*যেতে\s*চাই)"
-            r")"
-        ),
-    ),
-]
-
-
-def _check_inbound_safety(prompt: str) -> List[str]:
-    reasons: List[str] = []
-    for label, pattern in _HIGH_RISK_SAFETY_PATTERNS:
-        if pattern.search(prompt):
-            reasons.append(label)
-    return reasons
-
 
 # ── API Schemas ───────────────────────────────────────────────────────────────
 
@@ -186,17 +154,13 @@ def process_inbound(req: InboundRequest):
     t0 = time.perf_counter()
     det = detector.detect(req.prompt)
     neural_res = neural_detector.predict(req.prompt)
-    safety_reasons = _check_inbound_safety(req.prompt)
 
     reverse_map: Dict[str, str] = {}
     sanitized_prompt = req.prompt
     policy_action = "allow"
-    policy_reasons = list(safety_reasons)
+    policy_reasons: List[str] = []
 
-    if GATEWAY_MODE == GatewayMode.ACTIVE and safety_reasons:
-        policy_action = "block"
-        sanitized_prompt = "[BLOCKED BY PRIVACY & SAFETY GATEWAY] " + ", ".join(safety_reasons)
-    elif GATEWAY_MODE == GatewayMode.ACTIVE and det.is_sensitive:
+    if GATEWAY_MODE == GatewayMode.ACTIVE and det.is_sensitive:
         p_res = pseudonymizer.pseudonymize(req.prompt, det.spans, session_id=req.session_id)
         sanitized_prompt = p_res.masked_text
         reverse_map = p_res.reverse_map
@@ -206,18 +170,18 @@ def process_inbound(req: InboundRequest):
         # In shadow mode, still register detected spans for passive egress monitoring
         policy_engine.register_session_secrets(req.session_id, [s.text for s in det.spans])
 
-    if policy_action == "allow" and neural_res["is_sensitive"]:
-        policy_reasons.append("neural_contextual_disclosure")
+    if neural_res["is_sensitive"]:
+        policy_reasons.append("distilbert_contextual_disclosure")
         if not det.is_sensitive:
             policy_action = "warn"
 
     explanation = explainer.explain_sentence_disclosure(req.prompt) if req.include_explanation else None
-    is_sensitive_combined = det.is_sensitive or bool(safety_reasons) or bool(neural_res["is_sensitive"])
+    is_sensitive_combined = det.is_sensitive or bool(neural_res["is_sensitive"])
 
     audit_logger.log_event(
         user_id=req.user_id,
         session_id=req.session_id,
-        action="inbound_block" if policy_action == "block" else "inbound_inspect",
+        action="inbound_inspect",
         payload={
             "mode": GATEWAY_MODE.value,
             "detection_engine": "hybrid_distilbert_regex" if neural_detector.loaded else "regex_only",
