@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: llm-privacy-gateway
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: GATEWAY_MODE
+        value: active
+      - key: ENABLE_TRANSFORMER
+        value: "false"

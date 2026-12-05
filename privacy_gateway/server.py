@@ -21,6 +21,7 @@ from privacy_gateway.demo_ui import DEMO_HTML
 
 from privacy_gateway.config import GatewayConfig, GatewayMode, DetectorConfig
 from privacy_gateway.core.detector.regex_detector import RegexDetector
+from privacy_gateway.core.detector.neural_detector import NeuralPrivacyDetector
 from privacy_gateway.core.detector.explainer import DetectorExplainer
 from privacy_gateway.core.pseudonymizer.pseudonymizer import Pseudonymizer
 from privacy_gateway.core.egress.egress_guard import EgressGuard
@@ -59,6 +60,7 @@ app.add_middleware(
 # Shared in-memory runtime components
 GATEWAY_MODE = _load_mode()
 detector = RegexDetector()
+neural_detector = NeuralPrivacyDetector()
 explainer = DetectorExplainer()
 pseudonymizer = Pseudonymizer()
 egress_guard = EgressGuard()
@@ -169,6 +171,10 @@ def health():
     return {
         "status": "ok",
         "mode": GATEWAY_MODE.value,
+        "detection_engine": "hybrid_distilbert_regex" if neural_detector.loaded else "regex_only",
+        "neural_model_loaded": neural_detector.loaded,
+        "neural_model_name": neural_detector.model_name if neural_detector.loaded else None,
+        "neural_device": neural_detector.device if neural_detector.loaded else None,
         "audit_chain_valid": audit_logger.verify_chain(),
         "audit_entries": len(audit_logger.entries),
         "active_sessions": len(_session_vaults),
@@ -179,11 +185,13 @@ def health():
 def process_inbound(req: InboundRequest):
     t0 = time.perf_counter()
     det = detector.detect(req.prompt)
+    neural_res = neural_detector.predict(req.prompt)
     safety_reasons = _check_inbound_safety(req.prompt)
 
     reverse_map: Dict[str, str] = {}
     sanitized_prompt = req.prompt
     policy_action = "allow"
+    policy_reasons = list(safety_reasons)
 
     if GATEWAY_MODE == GatewayMode.ACTIVE and safety_reasons:
         policy_action = "block"
@@ -198,7 +206,13 @@ def process_inbound(req: InboundRequest):
         # In shadow mode, still register detected spans for passive egress monitoring
         policy_engine.register_session_secrets(req.session_id, [s.text for s in det.spans])
 
+    if policy_action == "allow" and neural_res["is_sensitive"]:
+        policy_reasons.append("neural_contextual_disclosure")
+        if not det.is_sensitive:
+            policy_action = "warn"
+
     explanation = explainer.explain_sentence_disclosure(req.prompt) if req.include_explanation else None
+    is_sensitive_combined = det.is_sensitive or bool(safety_reasons) or bool(neural_res["is_sensitive"])
 
     audit_logger.log_event(
         user_id=req.user_id,
@@ -206,9 +220,11 @@ def process_inbound(req: InboundRequest):
         action="inbound_block" if policy_action == "block" else "inbound_inspect",
         payload={
             "mode": GATEWAY_MODE.value,
+            "detection_engine": "hybrid_distilbert_regex" if neural_detector.loaded else "regex_only",
             "policy_action": policy_action,
-            "policy_reasons": safety_reasons,
-            "is_sensitive": det.is_sensitive or bool(safety_reasons),
+            "policy_reasons": policy_reasons,
+            "is_sensitive": is_sensitive_combined,
+            "neural_score": neural_res["score"],
             "entity_count": len(det.spans),
             "entity_types": [s.entity_type.value for s in det.spans],
             "prompt_excerpt": req.prompt[:120],
@@ -219,9 +235,12 @@ def process_inbound(req: InboundRequest):
     total_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     return {
         "mode": GATEWAY_MODE.value,
+        "detection_engine": "hybrid_distilbert_regex" if neural_detector.loaded else "regex_only",
         "policy_action": policy_action,
-        "policy_reasons": safety_reasons,
-        "is_sensitive": det.is_sensitive or bool(safety_reasons),
+        "policy_reasons": policy_reasons,
+        "is_sensitive": is_sensitive_combined,
+        "neural_score": neural_res["score"],
+        "neural_flagged": neural_res["is_sensitive"],
         "detected_language": det.detected_language.value,
         "entity_count": len(det.spans),
         "sanitized_prompt": sanitized_prompt,

@@ -21,7 +21,11 @@ venv/
 # Private notes, publisher PDFs, drafts, proposals & submission bundles
 direction.md
 Guide for authors*.pdf
+models/
+
 How to Get Published*.pdf
+models/
+
 Thesis_Proposal_LLM_Privacy_Gateway.md
 thesis_proposal_simple.*
 IEEE_TDSC_Submission/
@@ -32,3 +36,5 @@ tdsc_supplementary_material/
 paper/
 LLM_Privacy_Gateway_Thesis.ipynb
 *.pdf
+models/
+

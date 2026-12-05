@@ -208,6 +208,15 @@
         return true;
       }
 
+      if (res && res.policy_action === "warn" && res.neural_flagged) {
+        const pct = Math.round((res.neural_score || 0) * 100);
+        showToast(
+          `DistilBERT Neural Guard (${pct}%): Contextual personal/family disclosure detected (${res.latency_ms} ms).`,
+          "warn"
+        );
+        return false;
+      }
+
       if (res && res.is_sensitive && res.sanitized_prompt && res.sanitized_prompt !== raw) {
         setPromptText(el, res.sanitized_prompt);
         lastDetectedCount = 0;

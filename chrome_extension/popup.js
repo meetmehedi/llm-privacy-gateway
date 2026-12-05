@@ -37,7 +37,8 @@ async function refreshHealth(urlOverride) {
   });
   if (res && res.online) {
     elHealthPill.className = "pill online";
-    elHealthText.textContent = `Gateway (${res.data.mode})`;
+    const engine = res.data.neural_model_loaded ? "DistilBERT" : res.data.mode;
+    elHealthText.textContent = `Gateway (${engine})`;
   } else {
     elHealthPill.className = "pill offline";
     elHealthText.textContent = "Offline Guard";
