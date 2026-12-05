@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Privacy Gateway</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 350px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      padding: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .title { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; }
+    .subtitle { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #1e293b;
+    }
+    .pill.online { color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35); }
+    .pill.offline { color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .stat-val { font-size: 16px; font-weight: 700; color: #38bdf8; }
+    .stat-lbl { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+
+    .section {
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+    }
+    .row label { font-size: 12px; color: #e2e8f0; cursor: pointer; }
+    input[type="checkbox"] { width: 15px; height: 15px; accent-color: #2563eb; cursor: pointer; }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 58px; margin-top: 6px; }
+    button {
+      border: none;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #2563eb;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; color: #e2e8f0; }
+    button.secondary:hover { background: #475569; }
+
+    .sandbox-out {
+      margin-top: 8px;
+      padding: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #86efac;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+    .meta { font-size: 10px; color: #94a3b8; margin-top: 5px; }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+    }
+    .link-btn {
+      background: transparent;
+      color: #38bdf8;
+      padding: 0;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .link-btn:hover { background: transparent; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">LLM Privacy Gateway</div>
+      <div class="subtitle">EN / BN / Banglish Zero-Trust Shield</div>
+    </div>
+    <div id="health-pill" class="pill offline">
+      <span class="dot"></span>
+      <span id="health-text">Checking...</span>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-val" id="stat-prompts">0</div>
+      <div class="stat-lbl">Prompts</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-entities">0</div>
+      <div class="stat-lbl">PII Masked</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="stat-egress">0</div>
+      <div class="stat-lbl">Leaks Blocked</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="row">
+      <label for="opt-enabled">Enable Protection</label>
+      <input type="checkbox" id="opt-enabled" />
+    </div>
+    <div class="row">
+      <label for="opt-auto">Auto-Sanitize on Enter</label>
+      <input type="checkbox" id="opt-auto" />
+    </div>
+    <div class="row">
+      <label for="opt-egress">Block EchoLeak 1px Images</label>
+      <input type="checkbox" id="opt-egress" />
+    </div>
+    <div class="input-row">
+      <input type="text" id="gateway-url" placeholder="http://127.0.0.1:8000" />
+      <button id="save-url" class="secondary">Save</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div style="font-size: 12px; font-weight: 600;">Quick Sanitizer Sandbox</div>
+    <textarea id="sandbox-in" placeholder="Try: Amar phone 01711223344, NID ১৯৯৫১২৩৪৫৬, key sk-proj-abc1234567890XYZ"></textarea>
+    <div class="input-row">
+      <button id="btn-sanitize" style="flex: 1;">Sanitize Text</button>
+      <button id="btn-copy" class="secondary">Copy</button>
+    </div>
+    <div id="sandbox-out" class="sandbox-out"></div>
+    <div id="sandbox-meta" class="meta"></div>
+  </div>
+
+  <div class="footer">
+    <button id="open-dashboard" class="link-btn">Open Full Dashboard</button>
+    <button id="reset-stats" class="link-btn" style="color: #94a3b8;">Reset Stats</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

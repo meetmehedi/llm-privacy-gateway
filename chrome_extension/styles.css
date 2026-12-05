@@ -1,0 +1,115 @@
+/* LLM Privacy Gateway — Floating Shield & Toast Styles */
+#lpg-floating-bar {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147483640;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+#lpg-floating-bar.lpg-alert {
+  border-color: #f59e0b;
+  box-shadow: 0 10px 30px rgba(245, 158, 11, 0.28);
+}
+
+#lpg-floating-bar.lpg-off {
+  opacity: 0.65;
+}
+
+.lpg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+
+#lpg-floating-bar.lpg-alert .lpg-dot {
+  background: #f59e0b;
+}
+
+#lpg-floating-bar.lpg-off .lpg-dot {
+  background: #64748b;
+}
+
+.lpg-label {
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#lpg-sanitize-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+#lpg-sanitize-btn:hover {
+  background: #1d4ed8;
+}
+
+#lpg-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 66px;
+  z-index: 2147483641;
+  max-width: 340px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #f8fafc;
+  border-left: 4px solid #22c55e;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#lpg-toast.lpg-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#lpg-toast.lpg-warn {
+  border-left-color: #f59e0b;
+}
+
+#lpg-toast.lpg-danger {
+  border-left-color: #ef4444;
+}
+
+.lpg-blocked-img-banner {
+  display: inline-block;
+  padding: 4px 8px;
+  margin: 4px 0;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}

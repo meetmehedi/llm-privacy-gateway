@@ -12,6 +12,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -44,6 +45,14 @@ app = FastAPI(
     title="LLM Privacy Gateway",
     description="Self-hosted, sub-millisecond Privacy & Agent Policy Gateway for Multilingual LLM Applications.",
     version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Shared in-memory runtime components
