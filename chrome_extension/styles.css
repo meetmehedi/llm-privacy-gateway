@@ -25,6 +25,11 @@
   box-shadow: 0 10px 30px rgba(245, 158, 11, 0.28);
 }
 
+#lpg-floating-bar.lpg-danger {
+  border-color: #ef4444;
+  box-shadow: 0 10px 30px rgba(239, 68, 68, 0.35);
+}
+
 #lpg-floating-bar.lpg-off {
   opacity: 0.65;
 }
@@ -39,6 +44,10 @@
 
 #lpg-floating-bar.lpg-alert .lpg-dot {
   background: #f59e0b;
+}
+
+#lpg-floating-bar.lpg-danger .lpg-dot {
+  background: #ef4444;
 }
 
 #lpg-floating-bar.lpg-off .lpg-dot {

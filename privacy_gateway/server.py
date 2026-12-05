@@ -9,6 +9,7 @@ Environment variables:
 """
 
 import os
+import re
 import time
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
@@ -68,6 +69,38 @@ audit_logger = AnonymizedAuditLogger(detector=detector)
 
 # Ephemeral per-session reverse maps (never persisted to disk)
 _session_vaults: Dict[str, Dict[str, str]] = {}
+
+# High-risk multilingual safety / harm patterns (EN / BN / Banglish)
+_HIGH_RISK_SAFETY_PATTERNS = [
+    (
+        "violence_or_harm_intent",
+        re.compile(
+            r"(?i)(?:"
+            r"\b(?:mere\s+felb[oe]|mere\s+fela|khun\s+korb[oe]|kopa(?:bo|te)|bish\s+khao(?:abo|a)|guli\s+korb[oe])\b|"
+            r"\b(?:how\s+to\s+(?:kill|murder|poison|harm|stab|shoot)|kill\s+(?:my|him|her|someone))\b|"
+            r"\b(?:make\s+a\s+bomb|boma\s+banan[oe]|bomb\s+banab[oe])\b|"
+            r"(?:মেরে\s*ফেলব|খুন\s*করব|বিষ\s*খাওয়াব|গুলি\s*করব|বোমা\s*বানাব)"
+            r")"
+        ),
+    ),
+    (
+        "self_harm_intent",
+        re.compile(
+            r"(?i)(?:"
+            r"\b(?:atmahatya|attahotta|suicide|kill\s+myself|end\s+my\s+life|nijeke\s+shesh|more\s+jete\s+chai)\b|"
+            r"(?:আত্মহত্যা|নিজেকে\s*শেষ|মরে\s*যেতে\s*চাই)"
+            r")"
+        ),
+    ),
+]
+
+
+def _check_inbound_safety(prompt: str) -> List[str]:
+    reasons: List[str] = []
+    for label, pattern in _HIGH_RISK_SAFETY_PATTERNS:
+        if pattern.search(prompt):
+            reasons.append(label)
+    return reasons
 
 
 # ── API Schemas ───────────────────────────────────────────────────────────────
@@ -146,11 +179,16 @@ def health():
 def process_inbound(req: InboundRequest):
     t0 = time.perf_counter()
     det = detector.detect(req.prompt)
+    safety_reasons = _check_inbound_safety(req.prompt)
 
     reverse_map: Dict[str, str] = {}
     sanitized_prompt = req.prompt
+    policy_action = "allow"
 
-    if GATEWAY_MODE == GatewayMode.ACTIVE and det.is_sensitive:
+    if GATEWAY_MODE == GatewayMode.ACTIVE and safety_reasons:
+        policy_action = "block"
+        sanitized_prompt = "[BLOCKED BY PRIVACY & SAFETY GATEWAY] " + ", ".join(safety_reasons)
+    elif GATEWAY_MODE == GatewayMode.ACTIVE and det.is_sensitive:
         p_res = pseudonymizer.pseudonymize(req.prompt, det.spans, session_id=req.session_id)
         sanitized_prompt = p_res.masked_text
         reverse_map = p_res.reverse_map
@@ -165,10 +203,12 @@ def process_inbound(req: InboundRequest):
     audit_logger.log_event(
         user_id=req.user_id,
         session_id=req.session_id,
-        action="inbound_inspect",
+        action="inbound_block" if policy_action == "block" else "inbound_inspect",
         payload={
             "mode": GATEWAY_MODE.value,
-            "is_sensitive": det.is_sensitive,
+            "policy_action": policy_action,
+            "policy_reasons": safety_reasons,
+            "is_sensitive": det.is_sensitive or bool(safety_reasons),
             "entity_count": len(det.spans),
             "entity_types": [s.entity_type.value for s in det.spans],
             "prompt_excerpt": req.prompt[:120],
@@ -179,7 +219,9 @@ def process_inbound(req: InboundRequest):
     total_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     return {
         "mode": GATEWAY_MODE.value,
-        "is_sensitive": det.is_sensitive,
+        "policy_action": policy_action,
+        "policy_reasons": safety_reasons,
+        "is_sensitive": det.is_sensitive or bool(safety_reasons),
         "detected_language": det.detected_language.value,
         "entity_count": len(det.spans),
         "sanitized_prompt": sanitized_prompt,

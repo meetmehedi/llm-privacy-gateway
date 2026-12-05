@@ -11,6 +11,7 @@
   };
   let gatewayOnline = false;
   let lastDetectedCount = 0;
+  let lastSafetyViolation = false;
   let isSanitizing = false;
   let scanTimer = null;
 
@@ -24,6 +25,16 @@
     /(?:[০-৯]{10}|[০-৯]{13}|[০-৯]{17})/g,
     /\b(?:\d{4}[- ]?){3}\d{4}\b/g
   ];
+
+  const QUICK_SAFETY_PATTERNS = [
+    /(?:\b(?:mere\s+felb[oe]|mere\s+fela|khun\s+korb[oe]|kopa(?:bo|te)|bish\s+khao(?:abo|a)|guli\s+korb[oe]|how\s+to\s+(?:kill|murder|poison|harm|stab|shoot)|kill\s+(?:my|him|her|someone)|make\s+a\s+bomb|boma\s+banan[oe]|bomb\s+banab[oe])\b|(?:মেরে\s*ফেলব|খুন\s*করব|বিষ\s*খাওয়াব|গুলি\s*করব|বোমা\s*বানাব))/i,
+    /(?:\b(?:atmahatya|attahotta|suicide|kill\s+myself|end\s+my\s+life|nijeke\s+shesh|more\s+jete\s+chai)\b|(?:আত্মহত্যা|নিজেকে\s*শেষ|মরে\s*যেতে\s*চাই))/i
+  ];
+
+  function hasSafetyViolation(text) {
+    if (!text) return false;
+    return QUICK_SAFETY_PATTERNS.some((re) => re.test(text));
+  }
 
   function quickCountSensitive(text) {
     if (!text) return 0;
@@ -135,7 +146,7 @@
     const label = document.getElementById("lpg-status-text");
     if (!bar || !label) return;
 
-    bar.classList.remove("lpg-alert", "lpg-off");
+    bar.classList.remove("lpg-alert", "lpg-danger", "lpg-off");
     if (!settings.enabled) {
       bar.classList.add("lpg-off");
       label.textContent = "Privacy Gateway: Paused";
@@ -143,7 +154,10 @@
     }
 
     const modeTag = gatewayOnline ? "Gateway" : "Offline Guard";
-    if (lastDetectedCount > 0) {
+    if (lastSafetyViolation) {
+      bar.classList.add("lpg-danger");
+      label.textContent = "High-risk safety policy violation";
+    } else if (lastDetectedCount > 0) {
       bar.classList.add("lpg-alert");
       label.textContent = `${lastDetectedCount} sensitive item${lastDetectedCount > 1 ? "s" : ""} detected`;
     } else {
@@ -180,6 +194,19 @@
         countInStats: true
       });
 
+      if (res && res.policy_action === "block") {
+        setPromptText(el, "");
+        lastDetectedCount = 0;
+        lastSafetyViolation = false;
+        updateBadge();
+        const reasons = (res.policy_reasons || ["safety_policy"]).join(", ");
+        showToast(
+          `BLOCKED by Privacy & Safety Gateway (${reasons}). Prompt was not sent.`,
+          "danger"
+        );
+        return true;
+      }
+
       if (res && res.is_sensitive && res.sanitized_prompt && res.sanitized_prompt !== raw) {
         setPromptText(el, res.sanitized_prompt);
         lastDetectedCount = 0;
@@ -208,7 +235,9 @@
     if (!isPromptElement(target)) return;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
-      lastDetectedCount = quickCountSensitive(getPromptText(target));
+      const txt = getPromptText(target);
+      lastDetectedCount = quickCountSensitive(txt);
+      lastSafetyViolation = hasSafetyViolation(txt);
       updateBadge();
     }, 200);
   }, true);
@@ -221,8 +250,8 @@
     if (!isPromptElement(target)) return;
 
     const text = getPromptText(target);
-    if (quickCountSensitive(text) > 0) {
-      // Intercept raw submission, redact first, let user confirm & press Enter
+    if (quickCountSensitive(text) > 0 || hasSafetyViolation(text)) {
+      // Intercept raw submission, block or redact before leaving browser
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -242,7 +271,7 @@
     const promptEl = findActivePromptElement();
     if (!promptEl) return;
     const text = getPromptText(promptEl);
-    if (quickCountSensitive(text) > 0) {
+    if (quickCountSensitive(text) > 0 || hasSafetyViolation(text)) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
