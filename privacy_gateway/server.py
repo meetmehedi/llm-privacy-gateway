@@ -12,7 +12,10 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+
+from privacy_gateway.demo_ui import DEMO_HTML
 
 from privacy_gateway.config import GatewayConfig, GatewayMode, DetectorConfig
 from privacy_gateway.core.detector.regex_detector import RegexDetector
@@ -113,6 +116,11 @@ class MemoryReadRequest(BaseModel):
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
+
+@app.get("/", response_class=HTMLResponse)
+def demo_dashboard():
+    return DEMO_HTML
+
 
 @app.get("/health")
 def health():
@@ -292,3 +300,9 @@ def verify_audit():
         "chain_valid": audit_logger.verify_chain(),
         "total_entries": len(audit_logger.entries),
     }
+
+
+@app.get("/v1/audit/entries")
+def list_audit_entries(limit: int = 10):
+    entries = audit_logger.entries[-max(1, min(limit, 50)):]
+    return {"count": len(entries), "entries": entries}
