@@ -79,9 +79,14 @@ document.getElementById("save-url").addEventListener("click", async () => {
   await refreshHealth(currentSettings.gatewayUrl);
 });
 
+const SAMPLE_TEXT = "Amar phone 01711223344, NID ১৯৯৫১২৩৪৫৬, email mehedi@diu.ac, key sk-proj-abc1234567890XYZ";
+
 document.getElementById("btn-sanitize").addEventListener("click", async () => {
-  const text = elSandboxIn.value.trim();
-  if (!text) return;
+  let text = elSandboxIn.value.trim();
+  if (!text) {
+    text = SAMPLE_TEXT;
+    elSandboxIn.value = text;
+  }
   const res = await chrome.runtime.sendMessage({
     type: "SANITIZE_PROMPT",
     prompt: text,

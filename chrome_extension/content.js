@@ -41,11 +41,15 @@
 
     const selectors = [
       "#prompt-textarea",
+      "textarea[name='q']",
+      "input[name='q']",
       "textarea[data-id]",
       "div.ProseMirror[contenteditable='true']",
       "rich-textarea div[contenteditable='true']",
       "div[contenteditable='true'][role='textbox']",
-      "textarea"
+      "textarea",
+      "input[type='search']",
+      "input[type='text']"
     ];
     for (const sel of selectors) {
       const el = document.querySelector(sel);
@@ -57,6 +61,7 @@
   function isPromptElement(el) {
     if (!el) return false;
     if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName === "INPUT" && ["text", "search", ""].includes((el.type || "").toLowerCase())) return true;
     if (el.isContentEditable) return true;
     return false;
   }
@@ -77,7 +82,8 @@
   function setPromptText(el, newText) {
     if (!el) return;
     if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
-      const proto = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value");
+      const ctor = el.tagName === "INPUT" ? window.HTMLInputElement : window.HTMLTextAreaElement;
+      const proto = Object.getOwnPropertyDescriptor(ctor.prototype, "value");
       if (proto && proto.set) {
         proto.set.call(el, newText);
       } else {
@@ -221,6 +227,26 @@
       e.stopPropagation();
       e.stopImmediatePropagation();
       await runSanitization(target, false);
+    }
+  }, true);
+
+  // Also intercept clicks on Send / Submit buttons when sensitive text is in the prompt box
+  document.addEventListener("click", async (e) => {
+    if (!settings.enabled || !settings.autoSanitize) return;
+    const btn = e.target && e.target.closest ? e.target.closest("button, [role='button']") : null;
+    if (!btn || btn.id === "lpg-sanitize-btn") return;
+    const aria = ((btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("data-testid") || "") + " " + (btn.type || "")).toLowerCase();
+    const isSendBtn = /(send|submit|ask|search)/.test(aria);
+    if (!isSendBtn) return;
+
+    const promptEl = findActivePromptElement();
+    if (!promptEl) return;
+    const text = getPromptText(promptEl);
+    if (quickCountSensitive(text) > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      await runSanitization(promptEl, false);
     }
   }, true);
 
