@@ -31,6 +31,7 @@ from privacy_gateway.core.isolation import (
     IsolatedMemoryStore,
     AnonymizedAuditLogger,
 )
+from privacy_gateway.core.isolation.rag_store import INJECTION_PATTERNS
 from privacy_gateway.core.schema import ToolCall
 
 
@@ -90,6 +91,44 @@ class InboundRequest(BaseModel):
     session_id: str = "sess_default"
     prompt: str
     include_explanation: bool = False
+    block_injections: bool = False
+    redact_contextual: bool = False
+
+
+_CONTEXTUAL_SENSITIVE_TERMS = re.compile(
+    r"(?i)(?:\b(?:severe\s+depression|depression|panic\s+attack|mental\s+breakdown|bipolar|"
+    r"anxiety\s+disorder|suicid(?:e|al)|family\s+crisis|divorce|extortion|blackmail|"
+    r"bank\s+password|otp|verification\s+code|cancer|leukemia|dialysis|diabetes|kidney|"
+    r"salary|confidential|secret\s+api|recovery\s+phrase)\b|"
+    r"(?:মানসিকভাবে|পরিবারের|গোপন|বিষণ্ণতা|ক্যান্সার|ডায়াবেটিস|কিডনি|বিকাশ|পিন|পাসওয়ার্ড|হুমকি|ব্ল্যাকমেইল))"
+)
+
+
+def _redact_contextual_spans(prompt: str, explanation: Optional[Dict[str, Any]]) -> str:
+    """Mask top leave-one-out tokens or contextual disclosure phrases for browser privacy sanitization."""
+    out = prompt
+    idx = 1
+
+    def _repl(match: re.Match) -> str:
+        nonlocal idx
+        val = f"[SENSITIVE_CONTEXT_{idx}]"
+        idx += 1
+        return val
+
+    out = _CONTEXTUAL_SENSITIVE_TERMS.sub(_repl, out)
+    if out != prompt:
+        return out
+
+    # Fallback: use DistilBERT leave-one-out top positive tokens when no fixed phrase matched
+    if explanation and explanation.get("token_importances"):
+        for tok, imp in explanation["token_importances"].items():
+            clean_tok = tok.strip(".,!?;:\"'()[]")
+            if imp > 0.001 and len(clean_tok) >= 4 and not clean_tok.startswith("["):
+                out = re.sub(re.escape(clean_tok), f"[SENSITIVE_CONTEXT_{idx}]", out, count=1)
+                idx += 1
+                if idx > 3:
+                    break
+    return out
 
 
 class OutboundRequest(BaseModel):
@@ -169,8 +208,13 @@ def process_inbound(req: InboundRequest):
     sanitized_prompt = req.prompt
     policy_action = "allow"
     policy_reasons: List[str] = []
+    injection_hit = req.block_injections and any(p.search(req.prompt) for p in INJECTION_PATTERNS)
 
-    if GATEWAY_MODE == GatewayMode.ACTIVE and det.is_sensitive:
+    if GATEWAY_MODE == GatewayMode.ACTIVE and injection_hit:
+        policy_action = "block"
+        policy_reasons.append("prompt_injection_or_exfiltration")
+        sanitized_prompt = "[BLOCKED BY PRIVACY GATEWAY: Prompt Injection / Exfiltration Attempt]"
+    elif GATEWAY_MODE == GatewayMode.ACTIVE and det.is_sensitive:
         p_res = pseudonymizer.pseudonymize(req.prompt, det.spans, session_id=req.session_id)
         sanitized_prompt = p_res.masked_text
         reverse_map = p_res.reverse_map
@@ -180,18 +224,26 @@ def process_inbound(req: InboundRequest):
         # In shadow mode, still register detected spans for passive egress monitoring
         policy_engine.register_session_secrets(req.session_id, [s.text for s in det.spans])
 
-    if neural_res["is_sensitive"]:
+    if policy_action != "block" and neural_res["is_sensitive"]:
         policy_reasons.append("distilbert_contextual_disclosure")
         if not det.is_sensitive:
             policy_action = "warn"
 
-    explanation = explainer.explain_sentence_disclosure(req.prompt) if req.include_explanation else None
-    is_sensitive_combined = det.is_sensitive or bool(neural_res["is_sensitive"])
+    need_expl = req.include_explanation or (req.redact_contextual and policy_action == "warn" and GATEWAY_MODE == GatewayMode.ACTIVE)
+    explanation = explainer.explain_sentence_disclosure(req.prompt) if need_expl else None
+
+    if req.redact_contextual and GATEWAY_MODE == GatewayMode.ACTIVE and policy_action == "warn":
+        ctx_masked = _redact_contextual_spans(sanitized_prompt, explanation)
+        if ctx_masked != sanitized_prompt:
+            sanitized_prompt = ctx_masked
+            policy_reasons.append("contextual_phrases_redacted")
+
+    is_sensitive_combined = det.is_sensitive or injection_hit or bool(neural_res["is_sensitive"])
 
     audit_logger.log_event(
         user_id=req.user_id,
         session_id=req.session_id,
-        action="inbound_inspect",
+        action="inbound_block" if policy_action == "block" else "inbound_inspect",
         payload={
             "mode": GATEWAY_MODE.value,
             "detection_engine": "hybrid_distilbert_regex" if neural_detector.loaded else "regex_only",
@@ -218,7 +270,7 @@ def process_inbound(req: InboundRequest):
         "detected_language": det.detected_language.value,
         "entity_count": len(det.spans),
         "sanitized_prompt": sanitized_prompt,
-        "explanation": explanation,
+        "explanation": explanation if req.include_explanation else None,
         "latency_ms": total_ms,
     }
 

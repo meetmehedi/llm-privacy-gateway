@@ -125,14 +125,16 @@ async function checkGatewayHealth(urlOverride) {
   return { online: false, error: "Gateway unreachable", gatewayUrl: candidates[0] };
 }
 
-async function sanitizePrompt(prompt, sessionId, countInStats = true) {
+async function sanitizePrompt(prompt, sessionId, countInStats = true, options = {}) {
   const settings = await getSettings();
   const candidates = getCandidateUrls(settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl);
   const body = JSON.stringify({
     user_id: settings.userId || "chrome_user",
     session_id: sessionId || "chrome_sess",
     prompt,
-    include_explanation: false
+    include_explanation: false,
+    block_injections: options.blockInjections !== false,
+    redact_contextual: Boolean(options.redactContextual)
   });
 
   for (const baseUrl of candidates) {
@@ -214,7 +216,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           await sanitizePrompt(
             message.prompt || "",
             message.sessionId || "chrome_sess",
-            message.countInStats !== false
+            message.countInStats !== false,
+            {
+              blockInjections: message.blockInjections !== false,
+              redactContextual: Boolean(message.redactContextual)
+            }
           )
         );
       } else if (message.type === "INSPECT_OUTBOUND") {

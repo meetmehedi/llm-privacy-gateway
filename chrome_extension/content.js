@@ -14,6 +14,7 @@
   let lastNeuralScore = 0;
   let lastNeuralFlagged = false;
   let lastConfirmedPrompt = "";
+  let allowNextSubmitOnce = false;
   let lastFocusedPromptEl = null;
   let isSanitizing = false;
   let scanTimer = null;
@@ -156,6 +157,7 @@
       "button[data-testid='send-button']",
       "button[aria-label*='Send' i]",
       "button[aria-label*='Submit' i]",
+      "fieldset button[type='button']:last-of-type",
       "button[type='submit']"
     ];
     for (const sel of selectors) {
@@ -167,11 +169,38 @@
     return null;
   }
 
-  function triggerNativeSubmit(el) {
+  function isLikelySendButton(btn) {
+    if (!btn || btn.id === "lpg-sanitize-btn" || btn.closest("#lpg-toast") || btn.closest("#lpg-floating-bar")) {
+      return false;
+    }
+    const labelStr = (
+      (btn.getAttribute("aria-label") || "") + " " +
+      (btn.getAttribute("data-testid") || "") + " " +
+      (btn.getAttribute("title") || "") + " " +
+      (btn.type || "")
+    ).toLowerCase();
+    if (/(attach|upload|mic|voice|dictat|record|model|menu|plus|toggle|search|tool|think|stop)/.test(labelStr)) {
+      return false;
+    }
+    if (/(send|submit|ask)/.test(labelStr)) {
+      return true;
+    }
+    // Claude / Gemini / React composer submit buttons often sit inside fieldset/form with only an SVG arrow icon
+    const composer = btn.closest("fieldset, form, [data-testid*='composer']");
+    if (composer && btn.querySelector("svg") && !(btn.textContent || "").trim()) {
+      return true;
+    }
+    return false;
+  }
+
+  function triggerNativeSubmit(el, confirmedText) {
     if (!el) return;
+    lastConfirmedPrompt = (confirmedText !== undefined ? confirmedText : getPromptText(el)).trim();
+    allowNextSubmitOnce = true;
     const btn = findSendButton();
     if (btn) {
       btn.click();
+      setTimeout(() => { allowNextSubmitOnce = false; }, 400);
       return;
     }
     el.dispatchEvent(new KeyboardEvent("keydown", {
@@ -182,6 +211,7 @@
       bubbles: true,
       cancelable: true
     }));
+    setTimeout(() => { allowNextSubmitOnce = false; }, 400);
   }
 
   // ── Floating UI ────────────────────────────────────────────────────────────
@@ -210,7 +240,7 @@
         showToast("Click inside the chat prompt box first.", "warn");
         return;
       }
-      await runSanitization(el, true, false);
+      await runSanitization(el, true, false, true);
     });
   }
 
@@ -279,7 +309,7 @@
     }
   }
 
-  async function runSanitization(el, userTriggered = false, submitAfterIfSafe = false) {
+  async function runSanitization(el, userTriggered = false, submitAfterIfSafe = false, redactContextual = false) {
     if (isSanitizing) return false;
     const raw = getPromptText(el).trim();
     if (!raw) {
@@ -296,34 +326,53 @@
         type: "SANITIZE_PROMPT",
         prompt: raw,
         sessionId: SESSION_ID,
-        countInStats: true
+        countInStats: true,
+        blockInjections: true,
+        redactContextual: redactContextual
       });
 
       if (res && res.source === "gateway") {
         gatewayOnline = true;
       }
 
-      // Case 1: Structured PII found and rewritten with vault tokens
+      // Case 0: Hard Block on Prompt Injection / Exfiltration Vector
+      if (res && res.policy_action === "block") {
+        setPromptText(el, "");
+        lastDetectedCount = 0;
+        lastNeuralFlagged = false;
+        lastConfirmedPrompt = "";
+        updateBadge();
+        showToast(
+          `BLOCKED (${res.latency_ms} ms): Prompt injection or external exfiltration instruction detected and cleared before reaching the LLM.`,
+          "danger",
+          { sticky: true }
+        );
+        return true;
+      }
+
+      // Case 1: Structured PII or Contextual Sensitive Phrases rewritten cleanly inline
       if (res && res.is_sensitive && res.sanitized_prompt && res.sanitized_prompt !== raw) {
         setPromptText(el, res.sanitized_prompt);
+        const maskedNow = getPromptText(el).trim();
         lastDetectedCount = 0;
-        lastNeuralFlagged = Boolean(res.neural_flagged);
-        lastNeuralScore = res.neural_score || 0;
-        lastConfirmedPrompt = getPromptText(el).trim();
+        lastNeuralFlagged = false;
+        lastConfirmedPrompt = maskedNow;
         updateBadge();
 
         const src = res.source === "gateway" ? "Hybrid DistilBERT+Regex" : "Offline Guard";
-        const neuralNote = res.neural_flagged ? ` | DistilBERT Context: ${Math.round(lastNeuralScore * 100)}%` : "";
+        const reasonTag = res.entity_count > 0
+          ? `${res.entity_count} PII item${res.entity_count > 1 ? "s" : ""}`
+          : "sensitive contextual phrases";
         showToast(
-          `Masked ${res.entity_count} sensitive item${res.entity_count > 1 ? "s" : ""}${neuralNote} via ${src} (${res.latency_ms} ms). Press Enter or Send to submit safely.`,
-          res.neural_flagged ? "warn" : "ok",
+          `Sanitized ${reasonTag} via ${src} (${res.latency_ms} ms). Click Send Safe Prompt or press Enter to submit.`,
+          "ok",
           {
             sticky: true,
             actions: [
               {
                 label: "Send Safe Prompt",
                 kind: "primary",
-                onClick: () => triggerNativeSubmit(el)
+                onClick: () => triggerNativeSubmit(el, maskedNow)
               }
             ]
           }
@@ -331,26 +380,30 @@
         return true;
       }
 
-      // Case 2: DistilBERT flagged contextual personal/medical/family disclosure (no phone/NID digits)
+      // Case 2: DistilBERT flagged contextual personal/medical/family disclosure (stop send until Mask or Send Anyway)
       if (res && res.policy_action === "warn" && res.neural_flagged) {
         lastNeuralFlagged = true;
         lastNeuralScore = res.neural_score || 0;
-        lastConfirmedPrompt = raw;
         updateBadge();
         const pct = Math.round(lastNeuralScore * 100);
         showToast(
-          `DistilBERT Neural Guard (${pct}%): Sensitive personal/contextual disclosure detected (${res.latency_ms} ms). No structured IDs/emails found to auto-mask.`,
+          `DistilBERT Neural Guard (${pct}%): Sensitive personal/contextual disclosure blocked from auto-sending (${res.latency_ms} ms).`,
           "warn",
           {
             sticky: true,
             actions: [
               {
-                label: "Send Anyway",
+                label: "Mask Phrases",
                 kind: "primary",
-                onClick: () => triggerNativeSubmit(el)
+                onClick: () => runSanitization(el, true, false, true)
               },
               {
-                label: "Clear Prompt",
+                label: "Send Anyway",
+                kind: "",
+                onClick: () => triggerNativeSubmit(el, raw)
+              },
+              {
+                label: "Clear",
                 kind: "danger",
                 onClick: () => {
                   setPromptText(el, "");
@@ -368,10 +421,9 @@
 
       // Case 3: Benign / Clean
       lastNeuralFlagged = false;
-      lastConfirmedPrompt = raw;
       updateBadge();
       if (submitAfterIfSafe) {
-        triggerNativeSubmit(el);
+        triggerNativeSubmit(el, raw);
         return false;
       }
       if (userTriggered) {
@@ -448,45 +500,70 @@
     scanTimer = setTimeout(() => probeTarget(e.target), 50);
   }, true);
 
-  document.addEventListener("keydown", async (e) => {
+  window.addEventListener("keydown", async (e) => {
     if (!settings.enabled || !settings.autoSanitize) return;
     if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
 
-    const target = e.target;
-    if (!isPromptElement(target)) return;
+    const target = isPromptElement(e.target) ? e.target : findActivePromptElement();
+    if (!target) return;
     lastFocusedPromptEl = target;
 
     const text = getPromptText(target).trim();
-    if (!text || text === lastConfirmedPrompt) return;
+    if (!text) return;
+    if (allowNextSubmitOnce && text === lastConfirmedPrompt) {
+      allowNextSubmitOnce = false;
+      return;
+    }
+    if (text === lastConfirmedPrompt && !lastNeuralFlagged && quickCountSensitive(text) === 0) {
+      return;
+    }
 
-    // Intercept any unverified non-trivial submission so neither fast Enter nor DistilBERT lags slip past
     if (quickCountSensitive(text) > 0 || lastNeuralFlagged || (gatewayOnline && text.length >= 12)) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      await runSanitization(target, false, true);
+      await runSanitization(target, false, true, false);
     }
   }, true);
 
-  // Also intercept clicks on Send / Submit buttons
-  document.addEventListener("click", async (e) => {
+  // Block ProseMirror/Claude paragraph-enter submission during pending check
+  window.addEventListener("beforeinput", (e) => {
+    if (!settings.enabled || !settings.autoSanitize) return;
+    if (e.inputType !== "insertParagraph") return;
+    const target = isPromptElement(e.target) ? e.target : findActivePromptElement();
+    if (!target) return;
+    const text = getPromptText(target).trim();
+    if (!text || (allowNextSubmitOnce && text === lastConfirmedPrompt)) return;
+    if (quickCountSensitive(text) > 0 || lastNeuralFlagged || (gatewayOnline && text.length >= 12)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
+  // Intercept Send / Submit button clicks on window capture (runs before Claude & ChatGPT listeners)
+  window.addEventListener("click", async (e) => {
     if (!settings.enabled || !settings.autoSanitize) return;
     const btn = e.target && e.target.closest ? e.target.closest("button, [role='button']") : null;
-    if (!btn || btn.id === "lpg-sanitize-btn" || btn.closest("#lpg-toast")) return;
-    const aria = ((btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("data-testid") || "") + " " + (btn.type || "")).toLowerCase();
-    const isSendBtn = /(send|submit|ask|search)/.test(aria);
-    if (!isSendBtn) return;
+    if (!isLikelySendButton(btn)) return;
 
     const promptEl = findActivePromptElement();
     if (!promptEl) return;
     const text = getPromptText(promptEl).trim();
-    if (!text || text === lastConfirmedPrompt) return;
+    if (!text) return;
+    if (allowNextSubmitOnce && text === lastConfirmedPrompt) {
+      allowNextSubmitOnce = false;
+      return;
+    }
+    if (text === lastConfirmedPrompt && !lastNeuralFlagged && quickCountSensitive(text) === 0) {
+      return;
+    }
 
     if (quickCountSensitive(text) > 0 || lastNeuralFlagged || (gatewayOnline && text.length >= 12)) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      await runSanitization(promptEl, false, true);
+      await runSanitization(promptEl, false, true, false);
     }
   }, true);
 
