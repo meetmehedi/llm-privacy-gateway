@@ -45,7 +45,11 @@
         "https://chat.deepseek.com/*",
         "https://poe.com/*",
         "https://grok.com/*",
-        "https://www.meta.ai/*"
+        "https://www.meta.ai/*",
+        "https://chat.qwen.ai/*",
+        "https://qwen.ai/*",
+        "https://chat.mistral.ai/*",
+        "https://huggingface.co/chat/*"
       ],
       "js": ["content.js"],
       "css": ["styles.css"],

@@ -1,5 +1,5 @@
 // LLM Privacy Gateway — Content Script for Web LLM Interfaces
-// Supports ChatGPT, Claude, Gemini, Copilot, Perplexity, DeepSeek, and Poe.
+// Supports ChatGPT, Claude, Gemini, Google AI, Copilot, Perplexity, DeepSeek, Poe, Grok, Qwen.
 
 (() => {
   const SESSION_ID = `chrome_${window.location.hostname}_${Date.now().toString(36)}`;
@@ -14,6 +14,7 @@
   let lastNeuralScore = 0;
   let lastNeuralFlagged = false;
   let lastConfirmedPrompt = "";
+  let lastFocusedPromptEl = null;
   let isSanitizing = false;
   let scanTimer = null;
 
@@ -21,8 +22,8 @@
   const QUICK_PATTERNS = [
     /\b(?:sk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g,
     /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
-    /(?:\+?880|880|0)1[3-9]\d{8}\b/g,
-    /(?:\+?৮৮০|৮৮০|০)১[৩-৯][০-৯]{8}/g,
+    /(?:\+?880|880|\+?0)1[3-9]\d{2}[-\s]?\d{6}\b/g,
+    /(?:\+?৮৮০|৮৮০|\+?০)১[৩-৯][০-৯]{2}[-\s]?[০-৯]{6}/g,
     /\b(?:\d{10}|\d{13}|\d{17})\b/g,
     /(?:[০-৯]{10}|[০-৯]{13}|[০-৯]{17})/g,
     /(?:\b(?:nid|national\s+id)|(?:এনআইডি))\s*(?:is|no\.?|number|:|-)\s*(?:\d{6,17}|[০-৯]{6,17})/gi,
@@ -39,19 +40,37 @@
     return total;
   }
 
+  function isPromptElement(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
+    if (el.closest && (el.closest("#lpg-floating-bar") || el.closest("#lpg-toast"))) return false;
+    if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName === "INPUT" && ["text", "search", ""].includes((el.type || "").toLowerCase())) return true;
+    if (el.isContentEditable) return true;
+    return false;
+  }
+
+  function isVisible(el) {
+    if (!el || !el.isConnected) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 40 && rect.height > 16;
+  }
+
   function findActivePromptElement() {
+    if (lastFocusedPromptEl && isVisible(lastFocusedPromptEl) && isPromptElement(lastFocusedPromptEl)) {
+      return lastFocusedPromptEl;
+    }
     const active = document.activeElement;
-    if (isPromptElement(active)) return active;
+    if (isPromptElement(active) && isVisible(active)) return active;
 
     const selectors = [
       "#prompt-textarea",
-      "textarea[name='q']",
-      "input[name='q']",
-      "textarea[data-id]",
       "div.ProseMirror[contenteditable='true']",
       "rich-textarea div[contenteditable='true']",
       "div[contenteditable='true'][role='textbox']",
+      "textarea[name='q']",
+      "textarea[data-id]",
       "textarea",
+      "input[name='q']",
       "input[type='search']",
       "input[type='text']"
     ];
@@ -62,25 +81,12 @@
     return null;
   }
 
-  function isPromptElement(el) {
-    if (!el) return false;
-    if (el.tagName === "TEXTAREA") return true;
-    if (el.tagName === "INPUT" && ["text", "search", ""].includes((el.type || "").toLowerCase())) return true;
-    if (el.isContentEditable) return true;
-    return false;
-  }
-
-  function isVisible(el) {
-    const rect = el.getBoundingClientRect();
-    return rect.width > 40 && rect.height > 16;
-  }
-
   function getPromptText(el) {
     if (!el) return "";
     if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
       return el.value || "";
     }
-    return el.innerText || el.textContent || "";
+    return (el.innerText || el.textContent || "").replace(/\u200B/g, "");
   }
 
   function setPromptText(el, newText) {
@@ -95,16 +101,87 @@
       }
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
-    } else if (el.isContentEditable) {
-      el.focus();
-      // Replace content cleanly so React/ProseMirror/Quill editors sync state
-      document.execCommand("selectAll", false, null);
-      const inserted = document.execCommand("insertText", false, newText);
-      if (!inserted) {
-        el.innerText = newText;
-      }
-      el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: newText }));
+      return;
     }
+
+    if (el.isContentEditable) {
+      el.focus();
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      sel.removeAllRanges();
+      sel.addRange(range);
+
+      // 1. Try execCommand insertText (works well on Chrome standard contenteditable)
+      let ok = false;
+      try {
+        ok = document.execCommand("insertText", false, newText);
+      } catch (_) {
+        ok = false;
+      }
+
+      // 2. If ProseMirror/Quill ignored execCommand, try synthetic ClipboardEvent paste
+      if (!ok || getPromptText(el).trim() !== newText.trim()) {
+        try {
+          range.selectNodeContents(el);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          const dt = new DataTransfer();
+          dt.setData("text/plain", newText);
+          const pasteEvt = new ClipboardEvent("paste", {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: dt
+          });
+          el.dispatchEvent(pasteEvt);
+        } catch (_) {}
+      }
+
+      // 3. Final fallback: directly update ProseMirror paragraph node + notify React
+      if (getPromptText(el).trim() !== newText.trim()) {
+        el.innerHTML = "";
+        const lines = newText.split(/\n/);
+        for (const line of lines) {
+          const p = document.createElement("p");
+          p.textContent = line;
+          el.appendChild(p);
+        }
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: newText }));
+      }
+    }
+  }
+
+  function findSendButton() {
+    const selectors = [
+      "button[data-testid='send-button']",
+      "button[aria-label*='Send' i]",
+      "button[aria-label*='Submit' i]",
+      "button[type='submit']"
+    ];
+    for (const sel of selectors) {
+      const btn = document.querySelector(sel);
+      if (btn && isVisible(btn) && !btn.disabled && btn.id !== "lpg-sanitize-btn") {
+        return btn;
+      }
+    }
+    return null;
+  }
+
+  function triggerNativeSubmit(el) {
+    if (!el) return;
+    const btn = findSendButton();
+    if (btn) {
+      btn.click();
+      return;
+    }
+    el.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Enter",
+      code: "Enter",
+      keyCode: 13,
+      which: 13,
+      bubbles: true,
+      cancelable: true
+    }));
   }
 
   // ── Floating UI ────────────────────────────────────────────────────────────
@@ -124,13 +201,16 @@
     toast.id = "lpg-toast";
     document.body.appendChild(toast);
 
-    document.getElementById("lpg-sanitize-btn").addEventListener("click", async () => {
+    const sanitizeBtn = document.getElementById("lpg-sanitize-btn");
+    // Prevent button focus from stealing active prompt context
+    sanitizeBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    sanitizeBtn.addEventListener("click", async () => {
       const el = findActivePromptElement();
       if (!el) {
         showToast("Click inside the chat prompt box first.", "warn");
         return;
       }
-      await runSanitization(el, true);
+      await runSanitization(el, true, false);
     });
   }
 
@@ -159,18 +239,47 @@
   }
 
   let toastTimer = null;
-  function showToast(msg, variant = "ok") {
+  function showToast(msg, variant = "ok", options = {}) {
     const toast = document.getElementById("lpg-toast");
     if (!toast) return;
     toast.className = "lpg-show" + (variant === "warn" ? " lpg-warn" : variant === "danger" ? " lpg-danger" : "");
-    toast.textContent = msg;
+    toast.innerHTML = "";
+
+    const msgDiv = document.createElement("div");
+    msgDiv.textContent = msg;
+    toast.appendChild(msgDiv);
+
+    if (options.actions && options.actions.length > 0) {
+      const row = document.createElement("div");
+      row.className = "lpg-toast-actions";
+      for (const act of options.actions) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `lpg-toast-btn ${act.kind || ""}`.trim();
+        b.textContent = act.label;
+        b.addEventListener("mousedown", (e) => e.preventDefault());
+        b.addEventListener("click", () => {
+          toast.classList.remove("lpg-show");
+          act.onClick();
+        });
+        row.appendChild(b);
+      }
+      toast.appendChild(row);
+    }
+
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.classList.remove("lpg-show");
-    }, 3600);
+    if (!options.sticky) {
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("lpg-show");
+      }, options.durationMs || 4800);
+    } else {
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("lpg-show");
+      }, 9000);
+    }
   }
 
-  async function runSanitization(el, userTriggered = false) {
+  async function runSanitization(el, userTriggered = false, submitAfterIfSafe = false) {
     if (isSanitizing) return false;
     const raw = getPromptText(el).trim();
     if (!raw) {
@@ -179,6 +288,9 @@
     }
 
     isSanitizing = true;
+    const btn = document.getElementById("lpg-sanitize-btn");
+    if (btn) btn.disabled = true;
+
     try {
       const res = await chrome.runtime.sendMessage({
         type: "SANITIZE_PROMPT",
@@ -187,20 +299,39 @@
         countInStats: true
       });
 
+      if (res && res.source === "gateway") {
+        gatewayOnline = true;
+      }
+
+      // Case 1: Structured PII found and rewritten with vault tokens
       if (res && res.is_sensitive && res.sanitized_prompt && res.sanitized_prompt !== raw) {
         setPromptText(el, res.sanitized_prompt);
         lastDetectedCount = 0;
-        lastNeuralFlagged = false;
-        lastConfirmedPrompt = res.sanitized_prompt.trim();
+        lastNeuralFlagged = Boolean(res.neural_flagged);
+        lastNeuralScore = res.neural_score || 0;
+        lastConfirmedPrompt = getPromptText(el).trim();
         updateBadge();
+
         const src = res.source === "gateway" ? "Hybrid DistilBERT+Regex" : "Offline Guard";
+        const neuralNote = res.neural_flagged ? ` | DistilBERT Context: ${Math.round(lastNeuralScore * 100)}%` : "";
         showToast(
-          `Redacted ${res.entity_count} PII item${res.entity_count > 1 ? "s" : ""} via ${src} (${res.latency_ms} ms). Press Enter again to send.`,
-          "ok"
+          `Masked ${res.entity_count} sensitive item${res.entity_count > 1 ? "s" : ""}${neuralNote} via ${src} (${res.latency_ms} ms). Press Enter or Send to submit safely.`,
+          res.neural_flagged ? "warn" : "ok",
+          {
+            sticky: true,
+            actions: [
+              {
+                label: "Send Safe Prompt",
+                kind: "primary",
+                onClick: () => triggerNativeSubmit(el)
+              }
+            ]
+          }
         );
         return true;
       }
 
+      // Case 2: DistilBERT flagged contextual personal/medical/family disclosure (no phone/NID digits)
       if (res && res.policy_action === "warn" && res.neural_flagged) {
         lastNeuralFlagged = true;
         lastNeuralScore = res.neural_score || 0;
@@ -208,62 +339,113 @@
         updateBadge();
         const pct = Math.round(lastNeuralScore * 100);
         showToast(
-          `DistilBERT Neural Guard (${pct}%): Contextual personal/identity disclosure detected (${res.latency_ms} ms). Edit or press Enter again to send.`,
-          "warn"
+          `DistilBERT Neural Guard (${pct}%): Sensitive personal/contextual disclosure detected (${res.latency_ms} ms). No structured IDs/emails found to auto-mask.`,
+          "warn",
+          {
+            sticky: true,
+            actions: [
+              {
+                label: "Send Anyway",
+                kind: "primary",
+                onClick: () => triggerNativeSubmit(el)
+              },
+              {
+                label: "Clear Prompt",
+                kind: "danger",
+                onClick: () => {
+                  setPromptText(el, "");
+                  lastNeuralFlagged = false;
+                  lastDetectedCount = 0;
+                  lastConfirmedPrompt = "";
+                  updateBadge();
+                }
+              }
+            ]
+          }
         );
         return true;
       }
 
+      // Case 3: Benign / Clean
+      lastNeuralFlagged = false;
+      lastConfirmedPrompt = raw;
+      updateBadge();
+      if (submitAfterIfSafe) {
+        triggerNativeSubmit(el);
+        return false;
+      }
       if (userTriggered) {
-        lastNeuralFlagged = false;
-        updateBadge();
         const pct = res && typeof res.neural_score === "number" ? ` (DistilBERT score: ${Math.round(res.neural_score * 100)}%)` : "";
-        showToast(`No sensitive PII or contextual disclosure found${pct}.`, "ok");
+        showToast(`Clean prompt — no sensitive PII or disclosure found${pct}.`, "ok");
       }
       return false;
     } catch (_) {
       return false;
     } finally {
       isSanitizing = false;
+      if (btn) btn.disabled = false;
     }
   }
 
-  // ── Live Typing Monitor (Regex + Debounced Live DistilBERT Check) ──────────
+  async function probeTarget(target) {
+    lastFocusedPromptEl = target;
+    const txt = getPromptText(target).trim();
+    lastDetectedCount = quickCountSensitive(txt);
+    if (txt !== lastConfirmedPrompt) {
+      lastConfirmedPrompt = "";
+    }
+    if (!txt) {
+      lastNeuralFlagged = false;
+      lastNeuralScore = 0;
+      updateBadge();
+      return;
+    }
+    if (txt.length >= 12) {
+      try {
+        const probe = await chrome.runtime.sendMessage({
+          type: "SANITIZE_PROMPT",
+          prompt: txt,
+          sessionId: SESSION_ID,
+          countInStats: false
+        });
+        if (probe && probe.source === "gateway") {
+          gatewayOnline = true;
+        } else if (probe && probe.source === "offline_fallback") {
+          gatewayOnline = false;
+        }
+        lastNeuralFlagged = Boolean(probe && probe.neural_flagged);
+        lastNeuralScore = (probe && typeof probe.neural_score === "number") ? probe.neural_score : 0;
+      } catch (_) {
+        lastNeuralFlagged = false;
+      }
+    } else {
+      lastNeuralFlagged = false;
+    }
+    updateBadge();
+  }
+
+  // Track which prompt editor the user is interacting with
+  document.addEventListener("focusin", (e) => {
+    if (isPromptElement(e.target)) {
+      lastFocusedPromptEl = e.target;
+    }
+  }, true);
+
+  // ── Live Typing & Paste Monitor (Regex + Debounced Live DistilBERT Check) ──
   document.addEventListener("input", (e) => {
     if (!settings.enabled) return;
-    const target = e.target;
-    if (!isPromptElement(target)) return;
+    if (!isPromptElement(e.target)) return;
+    lastFocusedPromptEl = e.target;
     clearTimeout(scanTimer);
-    scanTimer = setTimeout(async () => {
-      const txt = getPromptText(target).trim();
-      lastDetectedCount = quickCountSensitive(txt);
-      if (txt !== lastConfirmedPrompt) {
-        lastConfirmedPrompt = "";
-      }
-      if (!txt) {
-        lastNeuralFlagged = false;
-        lastNeuralScore = 0;
-        updateBadge();
-        return;
-      }
-      if (gatewayOnline && txt.length >= 12) {
-        try {
-          const probe = await chrome.runtime.sendMessage({
-            type: "SANITIZE_PROMPT",
-            prompt: txt,
-            sessionId: SESSION_ID,
-            countInStats: false
-          });
-          lastNeuralFlagged = Boolean(probe && probe.neural_flagged);
-          lastNeuralScore = (probe && typeof probe.neural_score === "number") ? probe.neural_score : 0;
-        } catch (_) {
-          lastNeuralFlagged = false;
-        }
-      } else {
-        lastNeuralFlagged = false;
-      }
-      updateBadge();
-    }, 350);
+    scanTimer = setTimeout(() => probeTarget(e.target), 180);
+  }, true);
+
+  document.addEventListener("paste", (e) => {
+    if (!settings.enabled) return;
+    if (!isPromptElement(e.target)) return;
+    lastFocusedPromptEl = e.target;
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => probeTarget(e.target), 50);
   }, true);
 
   document.addEventListener("keydown", async (e) => {
@@ -272,24 +454,25 @@
 
     const target = e.target;
     if (!isPromptElement(target)) return;
+    lastFocusedPromptEl = target;
 
     const text = getPromptText(target).trim();
     if (!text || text === lastConfirmedPrompt) return;
 
-    if (quickCountSensitive(text) > 0 || lastNeuralFlagged) {
-      // Intercept raw submission, redact PII or warn on DistilBERT contextual disclosure
+    // Intercept any unverified non-trivial submission so neither fast Enter nor DistilBERT lags slip past
+    if (quickCountSensitive(text) > 0 || lastNeuralFlagged || (gatewayOnline && text.length >= 12)) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      await runSanitization(target, false);
+      await runSanitization(target, false, true);
     }
   }, true);
 
-  // Also intercept clicks on Send / Submit buttons when PII or DistilBERT disclosure is flagged
+  // Also intercept clicks on Send / Submit buttons
   document.addEventListener("click", async (e) => {
     if (!settings.enabled || !settings.autoSanitize) return;
     const btn = e.target && e.target.closest ? e.target.closest("button, [role='button']") : null;
-    if (!btn || btn.id === "lpg-sanitize-btn") return;
+    if (!btn || btn.id === "lpg-sanitize-btn" || btn.closest("#lpg-toast")) return;
     const aria = ((btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("data-testid") || "") + " " + (btn.type || "")).toLowerCase();
     const isSendBtn = /(send|submit|ask|search)/.test(aria);
     if (!isSendBtn) return;
@@ -299,11 +482,11 @@
     const text = getPromptText(promptEl).trim();
     if (!text || text === lastConfirmedPrompt) return;
 
-    if (quickCountSensitive(text) > 0 || lastNeuralFlagged) {
+    if (quickCountSensitive(text) > 0 || lastNeuralFlagged || (gatewayOnline && text.length >= 12)) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      await runSanitization(promptEl, false);
+      await runSanitization(promptEl, false, true);
     }
   }, true);
 
@@ -325,7 +508,6 @@
       const url = new URL(src);
       const isTrusted = TRUSTED_IMG_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`));
       if (isTrusted) return false;
-      // Flag external images with suspicious query-string exfiltration parameters or 1x1 dimensions
       const hasExfilParam = /(?:data|leak|secret|token|pii|prompt|q|exfil|payload)=/i.test(url.search);
       const isTinyPixel = (img.naturalWidth === 1 && img.naturalHeight === 1) || (img.width === 1 && img.height === 1);
       return hasExfilParam || isTinyPixel;
@@ -371,17 +553,24 @@
   });
 
   // ── Bootstrap ──────────────────────────────────────────────────────────────
-  async function init() {
-    createFloatingUI();
+  async function refreshHealth() {
     try {
-      const state = await chrome.runtime.sendMessage({ type: "GET_STATE" });
-      if (state && state.settings) settings = { ...settings, ...state.settings };
       const health = await chrome.runtime.sendMessage({ type: "CHECK_HEALTH" });
       gatewayOnline = Boolean(health && health.online);
     } catch (_) {
       gatewayOnline = false;
     }
     updateBadge();
+  }
+
+  async function init() {
+    createFloatingUI();
+    try {
+      const state = await chrome.runtime.sendMessage({ type: "GET_STATE" });
+      if (state && state.settings) settings = { ...settings, ...state.settings };
+    } catch (_) {}
+    await refreshHealth();
+    setInterval(refreshHealth, 12000);
     observer.observe(document.body, { childList: true, subtree: true });
     scanImagesForEchoLeak(document.body);
   }

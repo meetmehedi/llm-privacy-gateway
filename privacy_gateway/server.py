@@ -61,7 +61,17 @@ app.add_middleware(
 GATEWAY_MODE = _load_mode()
 detector = RegexDetector()
 neural_detector = NeuralPrivacyDetector()
-explainer = DetectorExplainer()
+
+
+def _hybrid_explain_score(text: str) -> float:
+    reg = detector.detect(text)
+    reg_score = max((s.confidence for s in reg.spans), default=0.0)
+    neu = neural_detector.predict(text)
+    neu_score = float(neu["score"] or 0.0) if neu.get("loaded") else 0.0
+    return max(reg_score, neu_score)
+
+
+explainer = DetectorExplainer(score_fn=_hybrid_explain_score)
 pseudonymizer = Pseudonymizer()
 egress_guard = EgressGuard()
 policy_engine = AgentPolicyEngine()

@@ -1,33 +1,33 @@
-/* LLM Privacy Gateway — Floating Shield & Toast Styles */
+/* LLM Privacy Gateway — Floating Shield & Action Banner Styles */
 #lpg-floating-bar {
   position: fixed;
   right: 18px;
-  bottom: 86px;
+  bottom: 92px;
   z-index: 2147483640;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.94);
+  background: rgba(15, 23, 42, 0.96);
   color: #f8fafc;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 12px;
   font-weight: 500;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(8px);
   transition: border-color 0.2s ease, transform 0.15s ease;
 }
 
 #lpg-floating-bar.lpg-alert {
   border-color: #f59e0b;
-  box-shadow: 0 10px 30px rgba(245, 158, 11, 0.28);
+  box-shadow: 0 10px 30px rgba(245, 158, 11, 0.32);
 }
 
 #lpg-floating-bar.lpg-danger {
   border-color: #ef4444;
-  box-shadow: 0 10px 30px rgba(239, 68, 68, 0.35);
+  box-shadow: 0 10px 30px rgba(239, 68, 68, 0.38);
 }
 
 #lpg-floating-bar.lpg-off {
@@ -56,7 +56,7 @@
 
 .lpg-label {
   white-space: nowrap;
-  max-width: 240px;
+  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -64,7 +64,7 @@
 #lpg-sanitize-btn {
   border: none;
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 4px 11px;
   background: #2563eb;
   color: #ffffff;
   font-size: 11px;
@@ -77,21 +77,27 @@
   background: #1d4ed8;
 }
 
+#lpg-sanitize-btn:disabled {
+  background: #475569;
+  cursor: wait;
+}
+
 #lpg-toast {
   position: fixed;
   right: 18px;
-  bottom: 134px;
+  bottom: 142px;
   z-index: 2147483641;
-  max-width: 340px;
-  padding: 10px 14px;
+  width: 340px;
+  padding: 11px 14px;
   border-radius: 10px;
-  background: #0f172a;
+  background: rgba(15, 23, 42, 0.98);
   color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.28);
   border-left: 4px solid #22c55e;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 12px;
-  line-height: 1.4;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  line-height: 1.45;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
   opacity: 0;
   pointer-events: none;
   transform: translateY(8px);
@@ -100,6 +106,7 @@
 
 #lpg-toast.lpg-show {
   opacity: 1;
+  pointer-events: auto;
   transform: translateY(0);
 }
 
@@ -109,6 +116,33 @@
 
 #lpg-toast.lpg-danger {
   border-left-color: #ef4444;
+}
+
+.lpg-toast-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lpg-toast-btn {
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #334155;
+  color: #f8fafc;
+}
+
+.lpg-toast-btn.primary {
+  background: #f59e0b;
+  color: #0f172a;
+}
+
+.lpg-toast-btn.danger {
+  background: #ef4444;
+  color: #ffffff;
 }
 
 .lpg-blocked-img-banner {

@@ -49,8 +49,8 @@ function offlineSanitize(text) {
   const patterns = [
     { type: "API_KEY", regex: /\b(?:sk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})\b/g },
     { type: "EMAIL", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
-    { type: "PHONE_NUMBER", regex: /(?:\+?880|880|0)1[3-9]\d{8}\b/g },
-    { type: "PHONE_NUMBER", regex: /(?:\+?৮৮০|৮৮০|০)১[৩-৯][০-৯]{8}/g },
+    { type: "PHONE_NUMBER", regex: /(?:\+?880|880|\+?0)1[3-9]\d{2}[-\s]?\d{6}\b/g },
+    { type: "PHONE_NUMBER", regex: /(?:\+?৮৮০|৮৮০|\+?০)১[৩-৯][০-৯]{2}[-\s]?[০-৯]{6}/g },
     { type: "NID", regex: /\b(?:\d{10}|\d{13}|\d{17})\b/g },
     { type: "NID", regex: /(?:[০-৯]{10}|[০-৯]{13}|[০-৯]{17})/g },
     { type: "NID", regex: /(?<=(?:\b(?:nid|national\s+id)|(?:এনআইডি))\s*(?:is|no\.?|number|:|-)\s*)(?:\d{6,17}|[০-৯]{6,17})/gi },
@@ -58,15 +58,16 @@ function offlineSanitize(text) {
     { type: "IP_ADDRESS", regex: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g }
   ];
 
+  // Skip already-masked [TOKEN_N] placeholders
   let sanitized = text;
   const counters = {};
   const entityTypes = [];
   let entityCount = 0;
 
   for (const { type, regex } of patterns) {
-    sanitized = sanitized.replace(regex, (match) => {
-      // Avoid double-redacting existing vault tokens
-      if (match.startsWith("[") && match.endsWith("]")) return match;
+    sanitized = sanitized.replace(regex, (match, offset, fullStr) => {
+      const before = fullStr.slice(Math.max(0, offset - 1), offset);
+      if (before === "[" || (match.startsWith("[") && match.endsWith("]"))) return match;
       counters[type] = (counters[type] || 0) + 1;
       entityCount += 1;
       entityTypes.push(type);
@@ -85,103 +86,122 @@ function offlineSanitize(text) {
   };
 }
 
+function getCandidateUrls(baseUrl) {
+  const clean = baseUrl.replace(/\/+$/, "");
+  if (clean.includes("127.0.0.1")) {
+    return [clean, clean.replace("127.0.0.1", "localhost")];
+  }
+  if (clean.includes("localhost")) {
+    return [clean, clean.replace("localhost", "127.0.0.1")];
+  }
+  return [clean];
+}
+
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function checkGatewayHealth(urlOverride) {
   const settings = await getSettings();
-  const baseUrl = (urlOverride || settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl).replace(/\/+$/, "");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1800);
+  const candidates = getCandidateUrls(urlOverride || settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl);
 
-  try {
-    const res = await fetch(`${baseUrl}/health`, {
-      method: "GET",
-      signal: controller.signal
-    });
-    clearTimeout(timeout);
-    if (!res.ok) {
-      return { online: false, error: `HTTP ${res.status}`, gatewayUrl: baseUrl };
+  for (const baseUrl of candidates) {
+    try {
+      const res = await fetchWithTimeout(`${baseUrl}/health`, { method: "GET" }, 3000);
+      if (res.ok) {
+        const data = await res.json();
+        return { online: true, data, gatewayUrl: baseUrl };
+      }
+    } catch (_) {
+      // try next loopback candidate
     }
-    const data = await res.json();
-    return { online: true, data, gatewayUrl: baseUrl };
-  } catch (err) {
-    clearTimeout(timeout);
-    return { online: false, error: err.message || "Unreachable", gatewayUrl: baseUrl };
   }
+  return { online: false, error: "Gateway unreachable", gatewayUrl: candidates[0] };
 }
 
 async function sanitizePrompt(prompt, sessionId, countInStats = true) {
   const settings = await getSettings();
-  const baseUrl = (settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl).replace(/\/+$/, "");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 2500);
+  const candidates = getCandidateUrls(settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl);
+  const body = JSON.stringify({
+    user_id: settings.userId || "chrome_user",
+    session_id: sessionId || "chrome_sess",
+    prompt,
+    include_explanation: false
+  });
 
-  try {
-    const res = await fetch(`${baseUrl}/v1/inbound`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: settings.userId || "chrome_user",
-        session_id: sessionId || "chrome_sess",
-        prompt,
-        include_explanation: false
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(timeout);
+  for (const baseUrl of candidates) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/v1/inbound`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body
+        },
+        6000
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const result = { ...data, source: "gateway" };
 
-    if (!res.ok) {
-      throw new Error(`Gateway HTTP ${res.status}`);
+      if (countInStats && result.policy_action === "block") {
+        await incrementStats({ promptsProtected: 1, egressBlocked: 1 });
+      } else if (countInStats && result.is_sensitive) {
+        await incrementStats({
+          promptsProtected: 1,
+          entitiesRedacted: result.entity_count || 1
+        });
+      }
+      return result;
+    } catch (_) {
+      // try next candidate
     }
-    const data = await res.json();
-    const result = { ...data, source: "gateway" };
-
-    if (countInStats && result.policy_action === "block") {
-      await incrementStats({ promptsProtected: 1, egressBlocked: 1 });
-    } else if (countInStats && result.is_sensitive) {
-      await incrementStats({
-        promptsProtected: 1,
-        entitiesRedacted: result.entity_count || 1
-      });
-    }
-    return result;
-  } catch (_) {
-    clearTimeout(timeout);
-    const fallback = offlineSanitize(prompt);
-    if (countInStats && fallback.policy_action === "block") {
-      await incrementStats({ promptsProtected: 1, egressBlocked: 1 });
-    } else if (countInStats && fallback.is_sensitive) {
-      await incrementStats({
-        promptsProtected: 1,
-        entitiesRedacted: fallback.entity_count || 1
-      });
-    }
-    return fallback;
   }
+
+  const fallback = offlineSanitize(prompt);
+  if (countInStats && fallback.is_sensitive) {
+    await incrementStats({
+      promptsProtected: 1,
+      entitiesRedacted: fallback.entity_count || 1
+    });
+  }
+  return fallback;
 }
 
 async function inspectOutbound(text, sessionId) {
   const settings = await getSettings();
-  const baseUrl = (settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl).replace(/\/+$/, "");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 2500);
+  const candidates = getCandidateUrls(settings.gatewayUrl || DEFAULT_SETTINGS.gatewayUrl);
+  const body = JSON.stringify({
+    user_id: settings.userId || "chrome_user",
+    session_id: sessionId || "chrome_sess",
+    raw_llm_response: text
+  });
 
-  try {
-    const res = await fetch(`${baseUrl}/v1/outbound`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: settings.userId || "chrome_user",
-        session_id: sessionId || "chrome_sess",
-        raw_llm_response: text
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(timeout);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return { ...(await res.json()), source: "gateway" };
-  } catch (_) {
-    clearTimeout(timeout);
-    return { source: "offline_fallback", action: "allow", blocked_reasons: [] };
+  for (const baseUrl of candidates) {
+    try {
+      const res = await fetchWithTimeout(
+        `${baseUrl}/v1/outbound`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body
+        },
+        5000
+      );
+      if (res.ok) {
+        return { ...(await res.json()), source: "gateway" };
+      }
+    } catch (_) {
+      // try next candidate
+    }
   }
+  return { source: "offline_fallback", action: "allow", blocked_reasons: [] };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

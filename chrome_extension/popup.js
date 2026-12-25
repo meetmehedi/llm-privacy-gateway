@@ -96,8 +96,9 @@ document.getElementById("btn-sanitize").addEventListener("click", async () => {
   });
   elSandboxOut.style.display = "block";
   elSandboxOut.textContent = res.sanitized_prompt || text;
-  const src = res.source === "gateway" ? "FastAPI Gateway" : "Offline Regex Fallback";
-  elSandboxMeta.textContent = `${src} · ${res.entity_count || 0} entities masked · ${res.latency_ms || 0} ms`;
+  const src = res.source === "gateway" ? "Hybrid DistilBERT+Regex" : "Offline Regex Fallback";
+  const neuralTxt = typeof res.neural_score === "number" ? ` · DistilBERT ${Math.round(res.neural_score * 100)}% (${res.policy_action || "allow"})` : "";
+  elSandboxMeta.textContent = `${src} · ${res.entity_count || 0} PII masked${neuralTxt} · ${res.latency_ms || 0} ms`;
   const state = await chrome.runtime.sendMessage({ type: "GET_STATE" });
   if (state && state.stats) renderStats(state.stats);
 });

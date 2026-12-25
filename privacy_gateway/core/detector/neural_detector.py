@@ -60,6 +60,8 @@ class NeuralPrivacyDetector:
             self._model = AutoModelForSequenceClassification.from_pretrained(self.model_dir).to(self.device)
             self._model.eval()
             self.loaded = True
+            # Warm up fixed-shape kernel graph once at boot to prevent 4s cold-start spikes
+            self.predict("Warmup text for fixed-shape MPS graph initialization.")
         except Exception:
             self.loaded = False
 
@@ -79,6 +81,7 @@ class NeuralPrivacyDetector:
         enc = self._tokenizer(
             text,
             truncation=True,
+            padding="max_length",
             max_length=128,
             return_tensors="pt",
         )
